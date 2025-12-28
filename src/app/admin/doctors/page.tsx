@@ -15,7 +15,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Edit, MoreHorizontal, Trash2 } from 'lucide-react';
+import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -46,6 +46,8 @@ import { CITIES } from '@/lib/cities';
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 
 // Mock data, to be replaced with Firestore data
 const initialDoctors = [
@@ -70,6 +72,20 @@ const initialDoctors = [
     slides: [1, 4, 6],
     status: 'error',
   },
+  {
+    id: '4',
+    name: 'Dr. Marcus Bell',
+    city: 'HOSUR',
+    slides: [1, 2, 10],
+    status: 'ready',
+  },
+  {
+    id: '5',
+    name: 'Dr. Priya Patel',
+    city: 'KALLAKURICHI',
+    slides: [4, 5, 11],
+    status: 'pending',
+  },
 ];
 
 type Doctor = (typeof initialDoctors)[0];
@@ -83,12 +99,14 @@ const allSlides = Array.from({ length: 36 }, (_, i) => ({
 function DoctorForm({
   doctor,
   onSave,
+  defaultCity,
 }: {
   doctor?: Partial<Doctor>;
   onSave: (details: { name: string; city: string }) => void;
+  defaultCity?: string;
 }) {
   const [name, setName] = React.useState(doctor?.name || '');
-  const [city, setCity] = React.useState(doctor?.city || '');
+  const [city, setCity] = React.useState(doctor?.city || defaultCity || '');
 
   const handleSave = () => {
     if (name && city) {
@@ -110,7 +128,7 @@ function DoctorForm({
         </div>
         <div>
           <Label htmlFor="city">City</Label>
-          <Select value={city} onValueChange={setCity}>
+          <Select value={city} onValueChange={setCity} disabled={!!defaultCity}>
             <SelectTrigger id="city">
               <SelectValue placeholder="Select a city" />
             </SelectTrigger>
@@ -194,6 +212,9 @@ function EditSlidesForm({
 }
 
 export default function DoctorsPage() {
+  const searchParams = useSearchParams();
+  const cityFilter = searchParams.get('city');
+
   const [doctors, setDoctors] = React.useState(initialDoctors);
   const [editDoctor, setEditDoctor] = React.useState<Doctor | null>(null);
   const [isAddDoctorOpen, setIsAddDoctorOpen] = React.useState(false);
@@ -203,6 +224,11 @@ export default function DoctorsPage() {
   const [newDoctorDetails, setNewDoctorDetails] = React.useState<Partial<
     Doctor
   > | null>(null);
+
+  const filteredDoctors = React.useMemo(() => {
+    if (!cityFilter) return doctors;
+    return doctors.filter((doc) => doc.city === cityFilter);
+  }, [doctors, cityFilter]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -229,7 +255,6 @@ export default function DoctorsPage() {
   };
 
   const handleNewDoctorSlidesSave = (slides: number[]) => {
-    console.log('Creating new doctor:', { ...newDoctorDetails, slides });
     if (newDoctorDetails) {
         const newDoctor: Doctor = {
             id: (doctors.length + 1).toString(),
@@ -248,7 +273,6 @@ export default function DoctorsPage() {
   };
   
   const handleEditSlidesSave = (slides: number[]) => {
-     console.log('Updating doctor:', editDoctor?.id, 'with slides:', slides);
     if (editDoctor) {
         setDoctors(prev => prev.map(doc => 
             doc.id === editDoctor.id ? { ...doc, slides, status: 'ready' } : doc
@@ -261,9 +285,18 @@ export default function DoctorsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-headline text-3xl font-bold tracking-tight">
-          Manage Doctors
-        </h1>
+        <div className="flex items-center gap-4">
+          {cityFilter && (
+            <Button variant="outline" size="icon" asChild>
+                <Link href="/admin/cities">
+                    <ArrowLeft className="h-4 w-4" />
+                </Link>
+            </Button>
+          )}
+          <h1 className="font-headline text-3xl font-bold tracking-tight">
+            Manage Doctors {cityFilter && <span className="text-primary">({cityFilter})</span>}
+          </h1>
+        </div>
         <Button onClick={handleOpenAddDoctor}>
           <PlusCircle className="mr-2 h-4 w-4" />
           Add Doctor
@@ -285,7 +318,7 @@ export default function DoctorsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {doctors.map((doctor) => (
+              {filteredDoctors.map((doctor) => (
                 <TableRow key={doctor.id}>
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
@@ -325,10 +358,10 @@ export default function DoctorsPage() {
               <DialogHeader>
                 <DialogTitle>Add New Doctor</DialogTitle>
                  <DialogDescription>
-                  Enter the doctor's details below to get started.
+                  Enter the doctor's details below to get started. {cityFilter && `They will be added to ${cityFilter}.`}
                 </DialogDescription>
               </DialogHeader>
-              <DoctorForm onSave={handleDoctorFormSave} />
+              <DoctorForm onSave={handleDoctorFormSave} defaultCity={cityFilter || undefined} />
             </>
           ) : (
              <EditSlidesForm doctor={newDoctorDetails!} onSave={handleNewDoctorSlidesSave} />
