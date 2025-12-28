@@ -2,14 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-space-grotesk',
-});
 
 export const metadata: Metadata = {
   title: 'SPICASG Portal',
@@ -22,12 +17,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" style={{ colorScheme: 'dark' }}>
+    <html lang="en" className={cn('dark', GeistSans.variable, GeistMono.variable)} style={{ colorScheme: 'dark' }}>
       <body
         className={cn(
-          'min-h-screen bg-background font-body antialiased',
-          inter.variable,
-          spaceGrotesk.variable
+          'min-h-screen bg-background font-body antialiased'
         )}
       >
         <FirebaseClientProvider>
