@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -13,108 +13,82 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Stethoscope, ArrowLeft } from 'lucide-react';
+import { Stethoscope, ArrowLeft, Chrome } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import {
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  ConfirmationResult,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
 } from 'firebase/auth';
+import { Separator } from '@/components/ui/separator';
 
 export default function RepLoginPage() {
   const router = useRouter();
   const auth = useAuth();
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [otp, setOtp] = useState('');
-  const [confirmationResult, setConfirmationResult] =
-    useState<ConfirmationResult | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  // Set up reCAPTCHA verifier
-  useEffect(() => {
-    if (!auth) return;
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(
-        auth,
-        'recaptcha-container',
-        {
-          size: 'invisible',
-          callback: (response: any) => {
-            // reCAPTCHA solved, allow signInWithPhoneNumber.
-          },
-        }
-      );
-    }
-  }, [auth]);
-
-  const handleSendOtp = async (e: React.FormEvent) => {
+  const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+
+    if (!auth) {
+      setError('Authentication service is not available.');
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      router.push('/rep');
+    } catch (err: any) {
+      handleAuthError(err);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
     setError(null);
     if (!auth) {
       setError('Authentication service is not available.');
       return;
     }
     try {
-      const verifier = window.recaptchaVerifier;
-      const result = await signInWithPhoneNumber(auth, phoneNumber, verifier);
-      setConfirmationResult(result);
-      setStep('otp');
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      router.push('/rep');
     } catch (err: any) {
-      console.error(err);
-      switch (err.code) {
-        case 'auth/operation-not-allowed':
-          setError(
-            'Phone number sign-in is not enabled. Please enable it in your Firebase project console.'
-          );
-          break;
-        case 'auth/invalid-phone-number':
-          setError('The phone number is not valid. Please check and try again.');
-          break;
-        case 'auth/billing-not-enabled':
-          setError(
-            'This project must be on a billing-enabled plan (Blaze) to send SMS. Please upgrade your Firebase project.'
-          );
-          break;
-        default:
-          setError(
-            'Failed to send OTP. Please check the phone number and try again.'
-          );
-          break;
-      }
+      handleAuthError(err);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!confirmationResult) {
-      setError('Could not verify OTP. Please try sending it again.');
-      return;
-    }
-    try {
-      await confirmationResult.confirm(otp);
-      // On success, onAuthStateChanged in the provider will handle the user state
-      // and redirect logic could be placed in a wrapper component that checks auth state.
-      // For now, we redirect directly.
-      router.push('/rep');
-    } catch (err: any) {
-      console.error(err);
-       switch (err.code) {
-        case 'auth/invalid-verification-code':
-          setError('The OTP you entered is invalid. Please try again.');
-          break;
-        default:
-          setError('Failed to verify OTP. Please try again.');
-          break;
-      }
+  const handleAuthError = (err: any) => {
+    console.error(err);
+    switch (err.code) {
+      case 'auth/user-not-found':
+      case 'auth/wrong-password':
+      case 'auth/invalid-credential':
+        setError('Invalid email or password. Please try again.');
+        break;
+      case 'auth/invalid-email':
+        setError('Please enter a valid email address.');
+        break;
+      case 'auth/too-many-requests':
+        setError(
+          'Access to this account has been temporarily disabled due to many failed login attempts. You can try again later.'
+        );
+        break;
+      case 'auth/popup-closed-by-user':
+        setError('Sign-in process was cancelled.');
+        break;
+      default:
+        setError('An unexpected error occurred. Please try again.');
+        break;
     }
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="relative w-full max-w-md border-border shadow-2xl">
-        <div id="recaptcha-container"></div>
         <Button
           variant="ghost"
           size="icon"
@@ -134,62 +108,60 @@ export default function RepLoginPage() {
             Representative Login
           </CardTitle>
           <CardDescription>
-            Login with your registered phone number.
+            Access your sales and presentation portal.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {step === 'phone' ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  placeholder="+91 12345 67890"
-                  required
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="bg-background"
-                />
-              </div>
-              <Button
-                type="submit"
-                className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
-              >
-                Send OTP
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="otp">Enter OTP</Label>
-                <Input
-                  id="otp"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  placeholder="123456"
-                  required
-                  className="bg-background"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                />
-                <p className="pt-1 text-sm text-muted-foreground">
-                  An OTP has been sent to {phoneNumber}.
-                </p>
-              </div>
-              <Button
-                type="submit"
-                className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
-              >
-                Verify & Login
-              </Button>
-              <Button variant="link" onClick={() => setStep('phone')}>
-                Use a different number
-              </Button>
-            </form>
-          )}
-           {error && (
+          <form onSubmit={handleEmailLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="rep@example.com"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="bg-background"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                className="bg-background"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
+            >
+              Login
+            </Button>
+          </form>
+
+          <div className="my-4 flex items-center">
+            <Separator className="flex-1" />
+            <span className="mx-4 text-xs uppercase text-muted-foreground">
+              Or
+            </span>
+            <Separator className="flex-1" />
+          </div>
+
+          <Button
+            variant="outline"
+            className="w-full py-6 text-base font-bold"
+            onClick={handleGoogleLogin}
+          >
+            <Chrome className="mr-2 h-5 w-5" />
+            Sign in with Google
+          </Button>
+
+          {error && (
             <p className="mt-4 text-center text-sm text-destructive">
               {error}
             </p>
@@ -200,9 +172,9 @@ export default function RepLoginPage() {
   );
 }
 
-// Add a declaration for the recaptchaVerifier on the window object
-declare global {
-  interface Window {
-    recaptchaVerifier: RecaptchaVerifier;
-  }
-}
+// Remove recaptcha declaration as it's no longer used
+// declare global {
+//   interface Window {
+//     recaptchaVerifier: RecaptchaVerifier;
+//   }
+// }
