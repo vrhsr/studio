@@ -1,3 +1,6 @@
+'use client';
+
+import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -7,15 +10,69 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Download, Edit } from 'lucide-react';
+import { useCollection, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
+import { Skeleton } from '@/components/ui/skeleton';
 
-const doctors = [
-  { name: 'Dr. Kumar', status: 'ready' },
-  { name: 'Dr. Rajesh', status: 'pending' },
-  { name: 'Dr. Anjali', status: 'ready' },
-  { name: 'Dr. Verma', status: 'change_requested' },
-];
+interface Doctor {
+  id: string;
+  name: string;
+  cityId: string;
+  slides: number[];
+  pptUrl: string;
+  dirty: boolean;
+}
+
+const DoctorCardSkeleton = () => (
+  <Card className="flex flex-col">
+    <CardHeader>
+      <Skeleton className="h-6 w-3/4" />
+    </CardHeader>
+    <CardContent className="flex-grow">
+      <Skeleton className="h-4 w-1/2" />
+    </CardContent>
+    <CardFooter className="flex gap-2">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-10" />
+    </CardFooter>
+  </Card>
+);
 
 export default function RepDashboardPage() {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+
+  // Mock user data for now
+  const repCity = 'HOSUR';
+  const isRep = true;
+
+  const doctorsQuery = useMemoFirebase(() => {
+    if (!firestore || !isRep || !repCity) return null;
+    return query(
+      collection(firestore, 'doctors'),
+      where('cityId', '==', repCity)
+    );
+  }, [firestore, isRep, repCity]);
+
+  const {
+    data: doctors,
+    isLoading,
+    error,
+  } = useCollection<Doctor>(doctorsQuery);
+  
+  const getStatus = (doctor: Doctor) => {
+    if (doctor.dirty) {
+      return { text: 'PPT generation in progress...', color: 'text-yellow-600' };
+    }
+    if (doctor.pptUrl) {
+      return { text: 'PPT Ready for Download', color: 'text-green-600' };
+    }
+    // This case might need refinement based on actual logic
+    return { text: 'Pending Generation', color: 'text-muted-foreground' };
+  };
+
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -23,37 +80,43 @@ export default function RepDashboardPage() {
           Your Doctors
         </h1>
       </div>
+
+      {error && <p className="text-destructive">Error: {error.message}</p>}
+
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {doctors.map((doctor) => (
-          <Card key={doctor.name} className="flex flex-col">
-            <CardHeader>
-              <CardTitle>{doctor.name}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex-grow">
-              {doctor.status === 'ready' && (
-                <p className="text-sm text-green-600">PPT Ready for Download</p>
-              )}
-              {doctor.status === 'pending' && (
-                <p className="text-sm text-yellow-600">
-                  PPT generation in progress...
-                </p>
-              )}
-              {doctor.status === 'change_requested' && (
-                <p className="text-sm text-blue-600">Update requested</p>
-              )}
-            </CardContent>
-            <CardFooter className="flex gap-2">
-              <Button className="w-full" disabled={doctor.status !== 'ready'}>
-                <Download className="mr-2 h-4 w-4" />
-                Download PPT
-              </Button>
-              <Button variant="outline" size="icon">
-                <Edit className="h-4 w-4" />
-                <span className="sr-only">Request Change</span>
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
+        {isLoading || isUserLoading ? (
+          Array.from({ length: 4 }).map((_, i) => <DoctorCardSkeleton key={i} />)
+        ) : doctors && doctors.length > 0 ? (
+          doctors.map((doctor) => {
+            const status = getStatus(doctor);
+            return (
+              <Card key={doctor.id} className="flex flex-col">
+                <CardHeader>
+                  <CardTitle>{doctor.name}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex-grow">
+                  <p className={`text-sm ${status.color}`}>{status.text}</p>
+                </CardContent>
+                <CardFooter className="flex gap-2">
+                  <Button
+                    className="w-full"
+                    disabled={!doctor.pptUrl || doctor.dirty}
+                    onClick={() => window.open(doctor.pptUrl, '_blank')}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Download PPT
+                  </Button>
+                  <Button variant="outline" size="icon">
+                    <Edit className="h-4 w-4" />
+                    <span className="sr-only">Request Change</span>
+                  </Button>
+                </CardFooter>
+              </Card>
+            );
+          })
+        ) : (
+          <p>No doctors found in your assigned city.</p>
+        )}
       </div>
     </div>
   );
