@@ -39,7 +39,7 @@ export default function AdminLoginPage() {
           </div>
           <CardTitle className="font-headline text-3xl">Admin Login</CardTitle>
           <CardDescription>
-            Access the MediPPT management dashboard.
+            Access the SPICASG management dashboard.
           </CardDescription>
         </CardHeader>
         <CardContent>

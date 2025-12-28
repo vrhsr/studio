@@ -14,7 +14,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
         <Link href="/rep" className="flex items-center gap-2">
           <Stethoscope className="h-6 w-6 text-primary" />
           <span className="font-headline text-lg font-bold">
-            MediPPT Portal
+            SPICASG Portal
           </span>
         </Link>
         <div className="flex items-center gap-4">

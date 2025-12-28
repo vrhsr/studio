@@ -47,7 +47,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20">
               <Stethoscope className="h-6 w-6 text-primary" />
             </div>
-            <h1 className="font-headline text-xl font-bold">MediPPT</h1>
+            <h1 className="font-headline text-xl font-bold">SPICASG</h1>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -76,7 +76,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="flex flex-col">
               <span className="text-sm font-semibold">Admin User</span>
               <span className="text-xs text-muted-foreground">
-                admin@meddippt.com
+                admin@spicasg.com
               </span>
             </div>
             <Button variant="ghost" size="icon" className="ml-auto" asChild>
