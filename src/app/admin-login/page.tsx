@@ -49,6 +49,9 @@ export default function AdminLoginPage() {
         case 'auth/invalid-email':
           setError('Please enter a valid email address.');
           break;
+        case 'auth/too-many-requests':
+          setError('Access to this account has been temporarily disabled due to many failed login attempts. You can try again later.');
+          break;
         default:
           setError('An unexpected error occurred. Please try again.');
           break;
