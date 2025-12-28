@@ -23,7 +23,8 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
-  DialogDescription
+  DialogDescription,
+  DialogClose,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -52,57 +53,95 @@ const doctors = [
     name: 'Dr. Evelyn Reed',
     city: 'HOSUR',
     slides: [1, 5, 8],
-    status: 'ready'
+    status: 'ready',
   },
   {
     id: '2',
     name: 'Dr. Samuel Chen',
     city: 'DHARMAPURI',
     slides: [2, 3, 7, 9],
-    status: 'pending'
+    status: 'pending',
   },
   {
     id: '3',
     name: 'Dr. Isabella Vance',
     city: 'SALEM',
     slides: [1, 4, 6],
-    status: 'error'
+    status: 'error',
   },
 ];
+
+type Doctor = (typeof doctors)[0];
 
 const allSlides = Array.from({ length: 36 }, (_, i) => ({
   id: `slide-${i + 1}`,
   number: i + 1,
+  url: `https://placehold.co/1920x1080/000000/FFF?text=Slide+${i + 1}`,
 }));
 
-function DoctorForm({ doctor }: { doctor?: (typeof doctors)[0] }) {
+function DoctorForm({
+  doctor,
+  onSave,
+}: {
+  doctor?: Partial<Doctor>;
+  onSave: (details: { name: string; city: string }) => void;
+}) {
+  const [name, setName] = React.useState(doctor?.name || '');
+  const [city, setCity] = React.useState(doctor?.city || '');
+
+  const handleSave = () => {
+    if (name && city) {
+      onSave({ name, city });
+    }
+  };
+
   return (
-    <div className="space-y-4">
-      <div>
-        <Label htmlFor="doctor-name">Doctor Name</Label>
-        <Input id="doctor-name" placeholder="e.g., Dr. John Doe" defaultValue={doctor?.name} />
+    <>
+      <div className="space-y-4">
+        <div>
+          <Label htmlFor="doctor-name">Doctor Name</Label>
+          <Input
+            id="doctor-name"
+            placeholder="e.g., Dr. John Doe"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor="city">City</Label>
+          <Select value={city} onValueChange={setCity}>
+            <SelectTrigger id="city">
+              <SelectValue placeholder="Select a city" />
+            </SelectTrigger>
+            <SelectContent>
+              {CITIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      <div>
-        <Label htmlFor="city">City</Label>
-        <Select defaultValue={doctor?.city}>
-          <SelectTrigger id="city">
-            <SelectValue placeholder="Select a city" />
-          </SelectTrigger>
-          <SelectContent>
-            {CITIES.map((city) => (
-              <SelectItem key={city} value={city}>
-                {city}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
+      <DialogFooter>
+        <Button onClick={handleSave} disabled={!name || !city}>
+          Save and Assign Slides
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
-function EditSlidesForm({ doctor }: { doctor: (typeof doctors)[0] }) {
-  const [selectedSlides, setSelectedSlides] = React.useState(doctor.slides);
+function EditSlidesForm({
+  doctor,
+  onSave,
+}: {
+  doctor: Partial<Doctor>;
+  onSave: (slides: number[]) => void;
+}) {
+  const [selectedSlides, setSelectedSlides] = React.useState(
+    doctor.slides || []
+  );
 
   const toggleSlide = (slideNumber: number) => {
     setSelectedSlides((prev) =>
@@ -113,32 +152,55 @@ function EditSlidesForm({ doctor }: { doctor: (typeof doctors)[0] }) {
   };
 
   return (
-    <div className="space-y-4">
-        <div>
-            <h4 className="font-medium">Editing Slides for {doctor.name}</h4>
-            <p className="text-sm text-muted-foreground">Select the slides to include in the presentation.</p>
-        </div>
-      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1">
+    <>
+      <DialogHeader>
+        <DialogTitle>Assign Slides for {doctor.name}</DialogTitle>
+        <DialogDescription>
+          Select the slides to include in the presentation. This will create the
+          initial presentation.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1 border rounded-md">
         {allSlides.map((slide) => (
-          <Button
-            key={slide.id}
-            variant={selectedSlides.includes(slide.number) ? 'default' : 'outline'}
-            onClick={() => toggleSlide(slide.number)}
-            size="sm"
-          >
-            {slide.number}
-          </Button>
+          <div key={slide.id} className="relative aspect-video">
+            <img
+              src={slide.url}
+              alt={`Slide ${slide.number}`}
+              className={cn(
+                'w-full h-full object-cover rounded-md cursor-pointer transition-all',
+                selectedSlides.includes(slide.number)
+                  ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
+                  : 'opacity-60 hover:opacity-100'
+              )}
+              onClick={() => toggleSlide(slide.number)}
+            />
+            <div className="absolute top-1 right-1 bg-background/70 text-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
+              {slide.number}
+            </div>
+          </div>
         ))}
       </div>
-      <div className="pt-4">
-        <Button className="w-full">Save Changes & Regenerate PPT</Button>
-      </div>
-    </div>
+      <DialogFooter>
+        <DialogClose asChild>
+           <Button variant="outline">Cancel</Button>
+        </DialogClose>
+        <Button onClick={() => onSave(selectedSlides)} disabled={selectedSlides.length === 0}>
+           Save and Create Presentation
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
 export default function DoctorsPage() {
-  const [open, setOpen] = React.useState<string | null>(null);
+  const [editDoctor, setEditDoctor] = React.useState<Doctor | null>(null);
+  const [isAddDoctorOpen, setIsAddDoctorOpen] = React.useState(false);
+  const [addDoctorStep, setAddDoctorStep] = React.useState<'form' | 'slides'>(
+    'form'
+  );
+  const [newDoctorDetails, setNewDoctorDetails] = React.useState<Partial<
+    Doctor
+  > | null>(null);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -151,6 +213,32 @@ export default function DoctorsPage() {
       default:
         return <Badge variant="outline">Unknown</Badge>;
     }
+  };
+
+  const handleOpenAddDoctor = () => {
+    setNewDoctorDetails(null);
+    setAddDoctorStep('form');
+    setIsAddDoctorOpen(true);
+  };
+  
+  const handleDoctorFormSave = (details: { name: string; city: string }) => {
+    setNewDoctorDetails(details);
+    setAddDoctorStep('slides');
+  };
+
+  const handleNewDoctorSlidesSave = (slides: number[]) => {
+    console.log('Creating new doctor:', { ...newDoctorDetails, slides });
+    // Here you would add the new doctor to your Firestore collection
+    setIsAddDoctorOpen(false);
+    // Reset state
+    setNewDoctorDetails(null);
+    setAddDoctorStep('form');
+  };
+  
+  const handleEditSlidesSave = (slides: number[]) => {
+     console.log('Updating doctor:', editDoctor?.id, 'with slides:', slides);
+    // Here you would update the doctor in your Firestore collection
+    setEditDoctor(null);
   }
 
   return (
@@ -159,23 +247,10 @@ export default function DoctorsPage() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Manage Doctors
         </h1>
-        <Dialog onOpenChange={(isOpen) => !isOpen && setOpen(null)} >
-          <DialogTrigger asChild>
-            <Button>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Doctor
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add New Doctor</DialogTitle>
-            </DialogHeader>
-            <DoctorForm />
-            <DialogFooter>
-                <Button className="w-full">Save and Assign Slides</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button onClick={handleOpenAddDoctor}>
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Add Doctor
+        </Button>
       </div>
       <Card>
         <CardHeader>
@@ -200,34 +275,23 @@ export default function DoctorsPage() {
                   <TableCell>{doctor.slides.join(', ')}</TableCell>
                   <TableCell>{getStatusBadge(doctor.status)}</TableCell>
                   <TableCell className="text-right">
-                    <Dialog open={open === doctor.id} onOpenChange={(isOpen) => !isOpen && setOpen(null)}>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <span className="sr-only">Open menu</span>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => setOpen(doctor.id)}>
-                                <Edit className="mr-2 h-4 w-4" /> Edit Slides
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="text-red-500 focus:bg-red-500/10 focus:text-red-600">
-                                <Trash2 className="mr-2 h-4 w-4" /> Delete Doctor
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      <DialogContent className="max-w-2xl">
-                         <DialogHeader>
-                            <DialogTitle>Edit Slides</DialogTitle>
-                             <DialogDescription>
-                                Changes will trigger a new PPT generation for {doctor.name}.
-                            </DialogDescription>
-                         </DialogHeader>
-                         <EditSlidesForm doctor={doctor} />
-                      </DialogContent>
-                    </Dialog>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                          <span className="sr-only">Open menu</span>
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)}>
+                          <Edit className="mr-2 h-4 w-4" /> Edit Slides
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="text-red-500 focus:bg-red-500/10 focus:text-red-600">
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete Doctor
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))}
@@ -235,6 +299,34 @@ export default function DoctorsPage() {
           </Table>
         </CardContent>
       </Card>
+      
+      {/* Add Doctor Dialog */}
+      <Dialog open={isAddDoctorOpen} onOpenChange={setIsAddDoctorOpen}>
+        <DialogContent className="max-w-2xl">
+           {addDoctorStep === 'form' ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Add New Doctor</DialogTitle>
+                 <DialogDescription>
+                  Enter the doctor's details below to get started.
+                </DialogDescription>
+              </DialogHeader>
+              <DoctorForm onSave={handleDoctorFormSave} />
+            </>
+          ) : (
+             <EditSlidesForm doctor={newDoctorDetails!} onSave={handleNewDoctorSlidesSave} />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Slides Dialog */}
+      <Dialog open={!!editDoctor} onOpenChange={(open) => !open && setEditDoctor(null)}>
+        <DialogContent className="max-w-2xl">
+          {editDoctor && (
+             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
