@@ -13,21 +13,55 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Stethoscope, ArrowLeft } from 'lucide-react';
+import React, { useState } from 'react';
+import { useAuth } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In a real app, you'd handle Firebase auth here.
-    // On success, redirect to the admin dashboard.
-    router.push('/admin/dashboard');
+    setError(null);
+
+    if (!auth) {
+      setError('Authentication service is not available.');
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      // onAuthStateChanged will handle the user state.
+      // Redirecting optimistically. A protected route component would be better.
+      router.push('/admin/dashboard');
+    } catch (err: any) {
+      console.error(err);
+      switch (err.code) {
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          setError('Invalid email or password.');
+          break;
+        default:
+          setError('An unexpected error occurred. Please try again.');
+          break;
+      }
+    }
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="relative w-full max-w-md border-border shadow-2xl">
-        <Button variant="ghost" size="icon" className="absolute left-4 top-4" asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute left-4 top-4"
+          asChild
+        >
           <Link href="/">
             <ArrowLeft className="h-4 w-4" />
             <span className="sr-only">Back</span>
@@ -52,13 +86,28 @@ export default function AdminLoginPage() {
                 placeholder="admin@example.com"
                 required
                 className="bg-background"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required className="bg-background"/>
+              <Input
+                id="password"
+                type="password"
+                required
+                className="bg-background"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
-            <Button type="submit" className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90">
+             {error && (
+              <p className="text-center text-sm text-destructive">{error}</p>
+            )}
+            <Button
+              type="submit"
+              className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
+            >
               Login
             </Button>
           </form>
