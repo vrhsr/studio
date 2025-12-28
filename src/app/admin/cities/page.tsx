@@ -59,9 +59,6 @@ export default function CitiesPage() {
                   Manage Doctors
                 </Link>
               </Button>
-              <Button variant="secondary" asChild>
-                <Link href={`/admin/reps?city=${city.name}`}>Manage Reps</Link>
-              </Button>
             </CardFooter>
           </Card>
         ))}
