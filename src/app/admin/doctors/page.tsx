@@ -45,6 +45,7 @@ import { Input } from '@/components/ui/input';
 import { CITIES } from '@/lib/cities';
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 // Mock data, to be replaced with Firestore data
 const doctors = [
