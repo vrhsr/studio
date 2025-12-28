@@ -19,6 +19,7 @@ export default function RepLoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [otp, setOtp] = useState('');
 
   const handleSendOtp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +78,15 @@ export default function RepLoginPage() {
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="otp">Enter OTP</Label>
-                <Input id="otp" type="text" placeholder="123456" required className="bg-background" />
+                <Input
+                  id="otp"
+                  type="text"
+                  placeholder="123456"
+                  required
+                  className="bg-background"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
                 <p className="pt-1 text-sm text-muted-foreground">
                   An OTP has been sent to {phoneNumber}.
                 </p>
