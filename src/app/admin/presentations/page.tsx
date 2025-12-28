@@ -17,7 +17,7 @@ export default function PresentationsPage() {
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">
-            Management interface for presentations will be here.
+            A control panel for all output files. This area will be used for diagnosis, filtering, re-generation, and downloading of all presentations.
           </p>
         </CardContent>
       </Card>
