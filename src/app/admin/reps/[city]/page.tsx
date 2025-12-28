@@ -90,7 +90,14 @@ export default function RepsForCityPage({
   const city = decodeURIComponent(params.city);
 
   const reps = React.useMemo(
-    () => allReps.filter((rep) => rep.city === city),
+    () =>
+      allReps
+        .filter((rep) => rep.city === city)
+        .sort((a, b) => {
+          if (a.status === 'active' && b.status !== 'active') return -1;
+          if (a.status !== 'active' && b.status === 'active') return 1;
+          return a.name.localeCompare(b.name);
+        }),
     [city]
   );
 
