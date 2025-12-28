@@ -71,6 +71,11 @@ export default function RepLoginPage() {
         case 'auth/invalid-phone-number':
           setError('The phone number is not valid. Please check and try again.');
           break;
+        case 'auth/billing-not-enabled':
+          setError(
+            'This project must be on a billing-enabled plan (Blaze) to send SMS. Please upgrade your Firebase project.'
+          );
+          break;
         default:
           setError(
             'Failed to send OTP. Please check the phone number and try again.'
