@@ -22,6 +22,7 @@ import {
   LogOut,
   Stethoscope,
   Building,
+  Slideshow,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ const navItems = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/admin/reps', icon: Users, label: 'Representatives' },
   { href: '/admin/doctors', icon: HeartPulse, label: 'Doctors' },
+  { href: '/admin/slides', icon: Slideshow, label: 'Slides Library' },
   { href: '/admin/presentations', icon: Presentation, label: 'Presentations' },
   { href: '/admin/cities', icon: Building, label: 'Cities' },
 ];
