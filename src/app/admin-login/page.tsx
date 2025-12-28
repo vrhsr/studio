@@ -44,7 +44,7 @@ export default function AdminLoginPage() {
         case 'auth/user-not-found':
         case 'auth/wrong-password':
         case 'auth/invalid-credential':
-          setError('Invalid email or password. Please check your credentials or create an admin account in your Firebase console.');
+          setError('Invalid email or password. Please double-check your credentials. This user may not exist in your Firebase project. Please create an admin account in your Firebase console.');
           break;
         case 'auth/invalid-email':
           setError('Please enter a valid email address.');
