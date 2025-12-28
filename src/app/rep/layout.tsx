@@ -9,12 +9,12 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 export default function RepLayout({ children }: { children: React.ReactNode }) {
   const repAvatar = PlaceHolderImages.find((img) => img.id === 'rep-avatar');
   return (
-    <div className="flex min-h-screen flex-col" style={{backgroundColor: '#EAF6FA'}}>
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-white/80 px-4 backdrop-blur-sm lg:px-6">
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
         <Link href="/rep" className="flex items-center gap-2">
           <Stethoscope className="h-6 w-6 text-primary" />
           <span className="font-headline text-lg font-bold">
-            MediPPT Portal
+            SPICASG Portal
           </span>
         </Link>
         <div className="flex items-center gap-4">

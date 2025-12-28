@@ -11,7 +11,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: 'MediPPT Portal',
+  title: 'SPICASG Portal',
   description: 'Automated PPT generation for medical representatives.',
 };
 
@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" style={{colorScheme: "dark"}}>
       <body
         className={cn(
           'min-h-screen bg-background font-body antialiased',

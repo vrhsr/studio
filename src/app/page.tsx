@@ -11,13 +11,13 @@ import { Stethoscope } from 'lucide-react';
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-light-blue-50 p-4">
-      <Card className="w-full max-w-md shadow-2xl" style={{backgroundColor: '#EAF6FA'}}>
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-md border-border shadow-2xl">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/20">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
             <Stethoscope className="h-8 w-8 text-primary" />
           </div>
-          <CardTitle className="font-headline text-3xl">MediPPT Portal</CardTitle>
+          <CardTitle className="font-headline text-3xl">SPICASG Portal</CardTitle>
           <CardDescription>
             Automated PPT generation for medical representatives.
           </CardDescription>
@@ -33,7 +33,7 @@ export default function LoginPage() {
             </Button>
             <Button
               asChild
-              variant="outline"
+              variant="secondary"
               size="lg"
               className="w-full py-6 text-base font-bold"
             >

@@ -35,8 +35,8 @@ export default function RepLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4" style={{backgroundColor: '#EAF6FA'}}>
-      <Card className="relative w-full max-w-md shadow-2xl" style={{backgroundColor: 'white'}}>
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <Card className="relative w-full max-w-md border-border shadow-2xl">
         <Button variant="ghost" size="icon" className="absolute left-4 top-4" asChild>
           <Link href="/">
             <ArrowLeft className="h-4 w-4" />
@@ -44,7 +44,7 @@ export default function RepLoginPage() {
           </Link>
         </Button>
         <CardHeader className="pt-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/20">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
             <Stethoscope className="h-8 w-8 text-primary" />
           </div>
           <CardTitle className="font-headline text-3xl">
@@ -66,9 +66,10 @@ export default function RepLoginPage() {
                   required
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
+                  className="bg-background"
                 />
               </div>
-              <Button type="submit" className="w-full bg-accent py-6 text-base font-bold text-white">
+              <Button type="submit" className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90">
                 Send OTP
               </Button>
             </form>
@@ -76,12 +77,12 @@ export default function RepLoginPage() {
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="otp">Enter OTP</Label>
-                <Input id="otp" type="text" placeholder="123456" required />
+                <Input id="otp" type="text" placeholder="123456" required className="bg-background" />
                 <p className="pt-1 text-sm text-muted-foreground">
                   An OTP has been sent to {phoneNumber}.
                 </p>
               </div>
-              <Button type="submit" className="w-full bg-accent py-6 text-base font-bold text-white">
+              <Button type="submit" className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90">
                 Verify & Login
               </Button>
               <Button variant="link" onClick={() => setStep('phone')}>

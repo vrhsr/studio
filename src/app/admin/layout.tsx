@@ -44,10 +44,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
               <Stethoscope className="h-6 w-6 text-primary" />
             </div>
-            <h1 className="font-headline text-xl font-bold">MediPPT</h1>
+            <h1 className="font-headline text-xl font-bold">SPICASG</h1>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -76,7 +76,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="flex flex-col">
               <span className="text-sm font-semibold">Admin User</span>
               <span className="text-xs text-muted-foreground">
-                admin@medippt.com
+                admin@spicasg.com
               </span>
             </div>
             <Button variant="ghost" size="icon" className="ml-auto" asChild>
@@ -88,7 +88,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm lg:px-6">
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <h2 className="font-headline text-lg font-semibold">
             {navItems.find((item) => pathname.startsWith(item.href))?.label ||
