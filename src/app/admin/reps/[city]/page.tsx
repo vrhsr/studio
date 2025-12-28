@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -82,12 +83,9 @@ function AddRepForm({ city }: { city: string }) {
   );
 }
 
-export default function RepsForCityPage({
-  params,
-}: {
-  params: { city: string };
-}) {
-  const city = decodeURIComponent(params.city);
+export default function RepsForCityPage() {
+  const params = useParams();
+  const city = decodeURIComponent(params.city as string);
 
   const reps = React.useMemo(
     () =>
