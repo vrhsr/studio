@@ -43,17 +43,20 @@ export default function RepDashboardPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
 
-  // Mock user data for now
-  const repCity = 'HOSUR';
-  const isRep = true;
+  // TODO: Replace mock data with real user data from the `user` object.
+  // For now, we assume the user object will have a `customClaims.city` property.
+  const repCity = (user as any)?.customClaims?.city || 'HOSUR';
+  const isRep = (user as any)?.customClaims?.role === 'rep';
 
   const doctorsQuery = useMemoFirebase(() => {
-    if (!firestore || !isRep || !repCity) return null;
+    // Wait until we have a firestore instance and the user is loaded and is a rep.
+    if (!firestore || isUserLoading || !user || !isRep) return null;
+
     return query(
       collection(firestore, 'doctors'),
       where('cityId', '==', repCity)
     );
-  }, [firestore, isRep, repCity]);
+  }, [firestore, user, isUserLoading, isRep, repCity]);
 
   const {
     data: doctors,
