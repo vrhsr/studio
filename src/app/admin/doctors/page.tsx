@@ -48,7 +48,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 // Mock data, to be replaced with Firestore data
-const doctors = [
+const initialDoctors = [
   {
     id: '1',
     name: 'Dr. Evelyn Reed',
@@ -72,7 +72,7 @@ const doctors = [
   },
 ];
 
-type Doctor = (typeof doctors)[0];
+type Doctor = (typeof initialDoctors)[0];
 
 const allSlides = Array.from({ length: 36 }, (_, i) => ({
   id: `slide-${i + 1}`,
@@ -194,6 +194,7 @@ function EditSlidesForm({
 }
 
 export default function DoctorsPage() {
+  const [doctors, setDoctors] = React.useState(initialDoctors);
   const [editDoctor, setEditDoctor] = React.useState<Doctor | null>(null);
   const [isAddDoctorOpen, setIsAddDoctorOpen] = React.useState(false);
   const [addDoctorStep, setAddDoctorStep] = React.useState<'form' | 'slides'>(
@@ -229,6 +230,16 @@ export default function DoctorsPage() {
 
   const handleNewDoctorSlidesSave = (slides: number[]) => {
     console.log('Creating new doctor:', { ...newDoctorDetails, slides });
+    if (newDoctorDetails) {
+        const newDoctor: Doctor = {
+            id: (doctors.length + 1).toString(),
+            name: newDoctorDetails.name!,
+            city: newDoctorDetails.city!,
+            slides,
+            status: 'ready'
+        };
+        setDoctors(prev => [...prev, newDoctor]);
+    }
     // Here you would add the new doctor to your Firestore collection
     setIsAddDoctorOpen(false);
     // Reset state
@@ -238,6 +249,11 @@ export default function DoctorsPage() {
   
   const handleEditSlidesSave = (slides: number[]) => {
      console.log('Updating doctor:', editDoctor?.id, 'with slides:', slides);
+    if (editDoctor) {
+        setDoctors(prev => prev.map(doc => 
+            doc.id === editDoctor.id ? { ...doc, slides, status: 'ready' } : doc
+        ));
+    }
     // Here you would update the doctor in your Firestore collection
     setEditDoctor(null);
   }
