@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -14,31 +14,87 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Stethoscope, ArrowLeft } from 'lucide-react';
+import { useAuth } from '@/firebase';
+import {
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  ConfirmationResult,
+} from 'firebase/auth';
 
 export default function RepLoginPage() {
   const router = useRouter();
+  const auth = useAuth();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
+  const [confirmationResult, setConfirmationResult] =
+    useState<ConfirmationResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  // Set up reCAPTCHA verifier
+  useEffect(() => {
+    if (!auth) return;
+    window.recaptchaVerifier = new RecaptchaVerifier(
+      auth,
+      'recaptcha-container',
+      {
+        size: 'invisible',
+        callback: (response: any) => {
+          // reCAPTCHA solved, allow signInWithPhoneNumber.
+        },
+      }
+    );
+  }, [auth]);
+
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In a real app, you'd trigger Firebase phone auth here.
-    console.log(`Sending OTP to ${phoneNumber}`);
-    setStep('otp');
+    setError(null);
+    if (!auth) {
+      setError('Authentication service is not available.');
+      return;
+    }
+    try {
+      const verifier = window.recaptchaVerifier;
+      const result = await signInWithPhoneNumber(auth, phoneNumber, verifier);
+      setConfirmationResult(result);
+      setStep('otp');
+    } catch (err: any) {
+      console.error(err);
+      setError(
+        err.message || 'Failed to send OTP. Please check the phone number.'
+      );
+    }
   };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In a real app, you'd verify the OTP.
-    // On success, redirect to the rep dashboard.
-    router.push('/rep');
+    setError(null);
+    if (!confirmationResult) {
+      setError('Could not verify OTP. Please try sending it again.');
+      return;
+    }
+    try {
+      await confirmationResult.confirm(otp);
+      // On success, onAuthStateChanged in the provider will handle the user state
+      // and redirect logic could be placed in a wrapper component that checks auth state.
+      // For now, we redirect directly.
+      router.push('/rep');
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Invalid OTP. Please try again.');
+    }
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="relative w-full max-w-md border-border shadow-2xl">
-        <Button variant="ghost" size="icon" className="absolute left-4 top-4" asChild>
+        <div id="recaptcha-container"></div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute left-4 top-4"
+          asChild
+        >
           <Link href="/">
             <ArrowLeft className="h-4 w-4" />
             <span className="sr-only">Back</span>
@@ -63,14 +119,17 @@ export default function RepLoginPage() {
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="+1 555-555-5555"
+                  placeholder="+91 12345 67890"
                   required
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   className="bg-background"
                 />
               </div>
-              <Button type="submit" className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90">
+              <Button
+                type="submit"
+                className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
+              >
                 Send OTP
               </Button>
             </form>
@@ -81,6 +140,8 @@ export default function RepLoginPage() {
                 <Input
                   id="otp"
                   type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   placeholder="123456"
                   required
                   className="bg-background"
@@ -91,7 +152,10 @@ export default function RepLoginPage() {
                   An OTP has been sent to {phoneNumber}.
                 </p>
               </div>
-              <Button type="submit" className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90">
+              <Button
+                type="submit"
+                className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
+              >
                 Verify & Login
               </Button>
               <Button variant="link" onClick={() => setStep('phone')}>
@@ -99,8 +163,20 @@ export default function RepLoginPage() {
               </Button>
             </form>
           )}
+           {error && (
+            <p className="mt-4 text-center text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>
   );
+}
+
+// Add a declaration for the recaptchaVerifier on the window object
+declare global {
+  interface Window {
+    recaptchaVerifier: RecaptchaVerifier;
+  }
 }
