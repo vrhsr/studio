@@ -1,166 +1,81 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * Core Philosophy: This ruleset enforces a strict Role-Based Access Control (RBAC) model.
-     * There are two primary roles: 'admin' and 'rep' (Representative). Admins have full
-     * create, read, update, and delete (CRUD) permissions across the entire database.
-     * Representatives have limited, city-scoped, read-only access to relevant data,
-     * with the ability to create their own 'request' documents.
-     *
-     * Data Structure: The data is organized into top-level collections for `users`, `cities`,
-     * `doctors`, `slides`, and `requests`. This flat structure simplifies rule logic and
-     * avoids complex hierarchical checks.
-     *
-     * Key Security Decisions:
-     * - Admin Supremacy: Users with the 'admin' role bypass most restrictions.
-     * - City-Scoped Access for Reps: A representative's access to `doctors` is strictly limited
-     *   to documents whose `cityId` matches the representative's assigned city.
-     * - Performant Auth via Custom Claims: Authorization relies heavily on Firebase Auth Custom
-     *   Claims (e.g., `request.auth.token.role`, `request.auth.token.assignedCityId`). This is a
-     *   denormalization strategy that avoids slow and costly `get()` calls in rules, ensuring
-     *   high performance and security.
-     * - User Data Privacy: Users can only read their own data in the `/users` collection. Listing
-     *   all users is an admin-only privilege.
-     * - Explicit Denials: Any access not explicitly granted is denied. Write operations are
-     *   never left open.
-     *
-     * Denormalization for Authorization: To ensure fast and secure authorization, critical
-     * data is denormalized. The `doctors` collection contains a `cityId` field, and `requests`
-     * contain a `repId`. Most importantly, the user's role and assigned city are expected to be
-     * stored as custom claims on their authentication token, making this information available
-     * for every rule evaluation without needing to read the user's document.
-     */
-
-    // --------------------------------------------------------------------------------
-    // Helper Functions
-    // --------------------------------------------------------------------------------
-
-    /**
-     * Checks if the user is authenticated.
-     */
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    /**
-     * Checks if the authenticated user has the 'admin' role via custom claims.
-     */
+    // Helper functions to be used in the rules
     function isAdmin() {
-      return isSignedIn() && request.auth.token.role == 'admin';
+      // Check for the 'admin' role in the user's custom auth token.
+      return request.auth.token.role == "admin";
     }
 
-    /**
-     * Checks if the authenticated user has the 'rep' role via custom claims.
-     */
     function isRep() {
-      return isSignedIn() && request.auth.token.role == 'rep';
+      // Check for the 'rep' role in the user's custom auth token.
+      return request.auth.token.role == "rep";
     }
 
-    /**
-     * Checks if the authenticated user's UID matches the provided userId.
-     * Used to verify document ownership based on path.
-     */
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      // Check if the requesting user's UID matches the document's UID.
+      return request.auth.uid == userId;
     }
 
-    /**
-     * Checks if the representative is assigned to the city of the doctor record.
-     * This relies on a custom claim 'assignedCityId' on the user's auth token.
-     */
-    function isRepInDoctorCity() {
-      return isRep() && resource.data.cityId == request.auth.token.assignedCityId;
+    function isRepInCity(city) {
+      // Check if the user is a rep and their assigned city matches the document's city.
+      return isRep() && request.auth.token.city == city;
     }
 
-    /**
-     * On update, ensures a user cannot change their own critical, admin-set fields.
-     */
-    function userIsUpdatingSafely() {
-      return request.resource.data.role == resource.data.role
-          && request.resource.data.assignedCityId == resource.data.assignedCityId;
-    }
-
-    // --------------------------------------------------------------------------------
-    // Collection Rules
-    // --------------------------------------------------------------------------------
-
-    /**
-     * @description Controls access to user profile data.
-     * @path /users/{userId}
-     * @allow (get) A user reading their own profile.
-     * @deny (get) A representative trying to read another user's profile.
-     * @principle Restricts access to a user's own data tree and grants admins full control.
-     */
+    // Rules for the 'users' collection
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      // Admins can read/write any user document.
+      // A user can read/write their own document.
+      allow read, write: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isAdmin() || isOwner(userId);
-      allow update: if (isOwner(userId) && resource != null && userIsUpdatingSafely()) || (isAdmin() && resource != null);
-      allow delete: if isAdmin() && resource != null;
     }
 
-    /**
-     * @description Controls access to city information.
-     * @path /cities/{cityId}
-     * @allow (get) Any signed-in user viewing the list of available cities.
-     * @deny (create) A representative trying to add a new city.
-     * @principle Allows public read access for foundational data but restricts mutations to admins.
-     */
+    // Rules for the 'cities' collection
     match /cities/{cityId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      // Any authenticated user can read the list of cities.
+      allow get, list: if request.auth != null;
+      // Only admins can create, update, or delete cities.
+      allow write: if isAdmin();
     }
-
-    /**
-     * @description Controls access to doctor information, scoped by city for representatives.
-     * @path /doctors/{doctorId}
-     * @allow (get) A rep reading a doctor's record from their own assigned city.
-     * @deny (get) A rep reading a doctor's record from a different city.
-     * @deny (create) A rep trying to create a new doctor record.
-     * @principle Enforces role-based access control with city-level data scoping for non-admins.
-     */
-    match /doctors/{doctorId} {
-      allow get: if isAdmin() || isRepInDoctorCity();
-      allow list: if isSignedIn();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
-    }
-
-    /**
-     * @description Controls access to presentation slides.
-     * @path /slides/{slideId}
-     * @allow (get) An admin reading a slide's data.
-     * @deny (get) A representative trying to read a slide directly.
-     * @principle Restricts access to a collection entirely to admin users.
-     */
+    
+    // Rules for the 'slides' collection
     match /slides/{slideId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+       // Any authenticated user can read the master slides.
+      allow get, list: if request.auth != null;
+      // Only admins can modify the master slide library.
+      allow write: if isAdmin();
     }
 
-    /**
-     * @description Controls access to requests submitted by representatives.
-     * @path /requests/{requestId}
-     * @allow (create) A rep submitting a new request for a doctor update.
-     * @allow (get) A rep reading the details of a request they previously submitted.
-     * @deny (get) A rep trying to read a request submitted by another representative.
-     * @principle Enforces document ownership for writes and reads by non-admins, with admin override.
-     */
+    // Rules for the 'doctors' collection
+    match /doctors/{doctorId} {
+      // Admins can read any doctor.
+      // Reps can only read doctors that are in their assigned city.
+      allow get: if isAdmin() || isRepInCity(resource.data.city);
+      allow list: if isRep() || isAdmin();
+      // Only admins can create, update, or delete doctors.
+      allow write: if isAdmin();
+    }
+
+    // Rules for the 'presentations' collection
+    match /presentations/{presentationId} {
+      // Admins can read any presentation metadata.
+      // Reps can only read presentations belonging to their city.
+      allow get, list: if isAdmin() || isRepInCity(resource.data.city);
+      // Only admins (or backend functions with admin privileges) can create/update presentations.
+      allow write: if isAdmin();
+    }
+
+    // Rules for the 'requests' collection
     match /requests/{requestId} {
-      allow get: if isAdmin() || (isRep() && resource.data.repId == request.auth.uid);
-      allow list: if isSignedIn();
+      // A rep can create a request.
       allow create: if isRep() && request.resource.data.repId == request.auth.uid;
-      allow update: if (isAdmin() && resource != null) || (isRep() && resource != null && resource.data.repId == request.auth.uid);
-      allow delete: if (isAdmin() && resource != null) || (isRep() && resource != null && resource.data.repId == request.auth.uid);
+      // A rep can read their own requests. Admins can read any request.
+      allow get: if isAdmin() || (isRep() && resource.data.repId == request.auth.uid);
+      // Only admins can update (approve/reject) a request.
+      allow update: if isAdmin();
+      allow list: if isAdmin();
     }
   }
 }

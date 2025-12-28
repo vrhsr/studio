@@ -1,293 +1,187 @@
+
 {
   "entities": {
     "User": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
       "description": "Represents a user of the system, either an admin or a representative.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the user."
-        },
         "name": {
           "type": "string",
           "description": "The user's full name."
         },
+        "phone": {
+          "type": "string",
+          "description": "The user's phone number, used for OTP login for representatives."
+        },
         "email": {
           "type": "string",
-          "description": "The user's email address.",
+          "description": "The user's email address, used for login for admins.",
           "format": "email"
         },
         "role": {
           "type": "string",
-          "description": "The user's role: 'admin' or 'rep'."
+          "description": "The user's role: 'admin' or 'rep'.",
+          "enum": ["admin", "rep"]
         },
-        "assignedCityId": {
+        "city": {
           "type": "string",
-          "description": "Reference to City. The ID of the city this user is assigned to. (Relationship: User 1:N City)"
+          "description": "The ID of the city this user is assigned to."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the user account is active."
         }
       },
-      "required": [
-        "id",
-        "name",
-        "email",
-        "role",
-        "assignedCityId"
-      ]
+      "required": ["name", "role", "city", "active"]
     },
     "City": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "City",
       "type": "object",
       "description": "Represents a city for which presentations are available.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the city."
-        },
         "name": {
           "type": "string",
           "description": "The name of the city."
         }
       },
-      "required": [
-        "id",
-        "name"
-      ]
-    },
-    "Presentation": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Presentation",
-      "type": "object",
-      "description": "Represents a PPT presentation file.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the presentation."
-        },
-        "doctorName": {
-          "type": "string",
-          "description": "The name of the doctor associated with this presentation."
-        },
-        "fileUrl": {
-          "type": "string",
-          "description": "URL of the presentation file in Firebase Storage.",
-          "format": "uri"
-        },
-        "cityId": {
-          "type": "string",
-          "description": "Reference to City. The ID of the city to which this presentation belongs. (Relationship: Presentation 1:N City)"
-        },
-        "createdByUserId": {
-          "type": "string",
-          "description": "Reference to User. The ID of the user who created this presentation. (Relationship: Presentation 1:N User)"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp of when the presentation was created.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "doctorName",
-        "fileUrl",
-        "cityId",
-        "createdByUserId",
-        "createdAt"
-      ]
-    },
-    "Doctor": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Doctor",
-      "type": "object",
-      "description": "Represents a doctor in the system.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the doctor."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the doctor."
-        },
-        "cityId": {
-          "type": "string",
-          "description": "Reference to City. The ID of the city where the doctor is located. (Relationship: Doctor 1:N City)"
-        },
-        "slides": {
-          "type": "array",
-          "description": "Array of slide numbers associated with the doctor's presentation.",
-          "items": {
-            "type": "number"
-          }
-        },
-        "pptUrl": {
-          "type": "string",
-          "description": "URL of the doctor's PPT presentation file.",
-          "format": "uri"
-        },
-        "dirty": {
-          "type": "boolean",
-          "description": "Flag indicating whether the PPT needs to be regenerated for this doctor."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "cityId",
-        "slides",
-        "pptUrl",
-        "dirty"
-      ]
+      "required": ["name"]
     },
     "Slide": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Slide",
       "type": "object",
-      "description": "Represents a single slide in a presentation.",
+      "description": "Represents a single, reusable slide template in the global library.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the slide."
-        },
         "url": {
           "type": "string",
           "description": "URL of the slide image in Firebase Storage.",
           "format": "uri"
         },
-        "active": {
-          "type": "boolean",
-          "description": "Flag indicating whether the slide is currently active."
+        "number": {
+          "type": "number",
+          "description": "The unique number identifying the slide."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of slide.",
+          "enum": ["welcome", "content", "thankyou"]
         }
       },
-      "required": [
-        "id",
-        "url",
-        "active"
-      ]
+      "required": ["url", "number", "type"]
+    },
+    "Doctor": {
+      "title": "Doctor",
+      "type": "object" ,
+      "description": "Represents a doctor, associated with a city and a set of selected slides for their presentation.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the doctor."
+        },
+        "city": {
+          "type": "string",
+          "description": "The city where the doctor is located."
+        },
+        "selectedSlides": {
+          "type": "array",
+          "description": "Array of slide numbers selected by an admin for this doctor's presentation.",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": ["name", "city"]
+    },
+    "Presentation": {
+      "title": "Presentation",
+      "type": "object",
+      "description": "Represents a generated PPTX file for a specific doctor.",
+      "properties": {
+        "doctorId": {
+          "type": "string",
+          "description": "Reference to the Doctor this presentation is for."
+        },
+        "city": {
+          "type": "string",
+          "description": "The city associated with this presentation, for easier querying."
+        },
+        "pptUrl": {
+          "type": "string",
+          "description": "The download URL for the generated .pptx file in Firebase Storage.",
+          "format": "uri"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last generation.",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "The UID of the admin who last triggered the update."
+        },
+        "dirty": {
+          "type": "boolean",
+          "description": "Flag to trigger regeneration. Set to true when a change is made."
+        }
+      },
+      "required": ["doctorId", "city", "updatedAt", "updatedBy", "dirty"]
     },
     "Request": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Request",
       "type": "object",
       "description": "Represents a request from a representative to update doctor or slide information.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the request."
-        },
         "repId": {
           "type": "string",
-          "description": "Reference to User. The ID of the representative making the request. (Relationship: Request 1:N User)"
+          "description": "The UID of the representative making the request."
         },
         "doctorId": {
           "type": "string",
-          "description": "Reference to Doctor. The ID of the doctor for whom the update is requested. (Relationship: Request 1:N Doctor)"
+          "description": "The ID of the doctor for whom the update is requested."
+        },
+        "change": {
+          "type": "string",
+          "description": "A description of the change being requested."
         },
         "status": {
           "type": "string",
-          "description": "The status of the request (e.g., 'pending', 'approved', 'rejected')."
+          "description": "The status of the request.",
+          "enum": ["pending", "approved", "rejected"]
         }
       },
-      "required": [
-        "id",
-        "repId",
-        "doctorId",
-        "status"
-      ]
+      "required": ["repId", "doctorId", "change", "status"]
     }
   },
   "auth": {
     "providers": [
       "password",
-      "anonymous"
+      "phone"
     ]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user information, including role and assigned city.  Supports path-based ownership.  The 'userId' parameter corresponds to the Firebase Auth UID.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user, matching the Firebase Auth UID."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/cities/{cityId}",
-        "definition": {
-          "entityName": "City",
-          "schema": {
-            "$ref": "#/backend/entities/City"
-          },
-          "description": "Stores city information.",
-          "params": [
-            {
-              "name": "cityId",
-              "description": "The unique identifier for the city."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/doctors/{doctorId}",
-        "definition": {
-          "entityName": "Doctor",
-          "schema": {
-            "$ref": "#/backend/entities/Doctor"
-          },
-          "description": "Stores doctors information, including the city they are associated with. Includes `cityId` for authorization independence.",
-          "params": [
-            {
-              "name": "doctorId",
-              "description": "The unique identifier for the doctor."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/slides/{slideId}",
-        "definition": {
-          "entityName": "Slide",
-          "schema": {
-            "$ref": "#/backend/entities/Slide"
-          },
-          "description": "Stores slide information.",
-          "params": [
-            {
-              "name": "slideId",
-              "description": "The unique identifier for the slide."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/requests/{requestId}",
-        "definition": {
-          "entityName": "Request",
-          "schema": {
-            "$ref": "#/backend/entities/Request"
-          },
-          "description": "Stores requests of reps for change or update related to doctors or slides.",
-          "params": [
-            {
-              "name": "requestId",
-              "description": "The unique identifier for the request."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "This Firestore structure is designed to support a role-based system for managing and distributing PPT presentations to representatives, with admins having full control.  The structure ensures Authorization Independence by avoiding `get()` calls in security rules, facilitating atomic operations. It implements role-based access control (DBAC) using dedicated collections and denormalization. \n\nKey features that ensure authorization independence and support required QAPs:\n\n1.  **Users Collection:** Stores user information and their assigned city.  The `/users/{userId}` path ensures path-based ownership for user data.\n2.  **Cities Collection:** Stores city information. Used primarily for data organization and is not directly involved in security rules besides referencing city IDs.\n3.  **Doctors Collection:** Stores doctors information.  Each document includes the `cityId` to allow representatives to filter doctors by their assigned city. This avoids the need to `get()` the city from the user document.\n4.  **Slides Collection:** Stores the individual slides. Used by the PPT auto-generator.\n5. **Requests Collection:** Stores requests of reps for change or update related to doctors or slides.\n\nAuthorization Independence:\n\n*   The `doctors` collection includes the `cityId` to avoid `get()` calls to other collections to determine access.  This denormalization is CRITICAL for authorization independence and performance.\n\nQAPs (Rules are not Filters):\n\n*   The structure segregates data based on role.  Admin has full access to all collections, while representatives are limited to read access to the `doctors` collection based on their `assignedCityId` which is compared to the `cityId` property on the `doctors` document.\n*   List operations are secure because representatives can only see doctors associated with their assigned city, and this is enforced by security rules that check `resource.data.cityId == request.auth.token.cityId` (after decoding the token in the rules).\n\nThis structure adheres to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-based Access Control), and QAPs (Rules are not Filters), while also supporting Invariants like ownership (createdByUserId) and timestamps (createdAt)."
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profile data, including their role and assigned city."
+    },
+    "/cities/{cityId}": {
+      "schema": { "$ref": "#/entities/City" },
+      "description": "Stores the list of active cities."
+    },
+    "/slides/{slideId}": {
+      "schema": { "$ref": "#/entities/Slide" },
+      "description": "Global library of master slide templates."
+    },
+    "/doctors/{doctorId}": {
+      "schema": { "$ref": "#/entities/Doctor" },
+      "description": "Stores doctor information and their assigned slide numbers."
+    },
+    "/presentations/{presentationId}": {
+      "schema": { "$ref": "#/entities/Presentation" },
+      "description": "Stores metadata and links for generated PPTX files."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/Request" },
+      "description": "Stores change requests submitted by representatives."
+    }
   }
 }
