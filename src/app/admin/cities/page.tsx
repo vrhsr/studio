@@ -33,9 +33,6 @@ export default function CitiesPage() {
               <CardTitle className="font-headline text-2xl">
                 {city.name}
               </CardTitle>
-              <CardDescription>
-                Territory management for {city.name}.
-              </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4">
               <div className="flex items-center gap-3 rounded-lg border p-4">
