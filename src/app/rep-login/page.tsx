@@ -34,16 +34,18 @@ export default function RepLoginPage() {
   // Set up reCAPTCHA verifier
   useEffect(() => {
     if (!auth) return;
-    window.recaptchaVerifier = new RecaptchaVerifier(
-      auth,
-      'recaptcha-container',
-      {
-        size: 'invisible',
-        callback: (response: any) => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-        },
-      }
-    );
+    if (!window.recaptchaVerifier) {
+      window.recaptchaVerifier = new RecaptchaVerifier(
+        auth,
+        'recaptcha-container',
+        {
+          size: 'invisible',
+          callback: (response: any) => {
+            // reCAPTCHA solved, allow signInWithPhoneNumber.
+          },
+        }
+      );
+    }
   }, [auth]);
 
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -60,9 +62,21 @@ export default function RepLoginPage() {
       setStep('otp');
     } catch (err: any) {
       console.error(err);
-      setError(
-        err.message || 'Failed to send OTP. Please check the phone number.'
-      );
+      switch (err.code) {
+        case 'auth/operation-not-allowed':
+          setError(
+            'Phone number sign-in is not enabled. Please enable it in your Firebase project console.'
+          );
+          break;
+        case 'auth/invalid-phone-number':
+          setError('The phone number is not valid. Please check and try again.');
+          break;
+        default:
+          setError(
+            'Failed to send OTP. Please check the phone number and try again.'
+          );
+          break;
+      }
     }
   };
 
@@ -81,7 +95,14 @@ export default function RepLoginPage() {
       router.push('/rep');
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Invalid OTP. Please try again.');
+       switch (err.code) {
+        case 'auth/invalid-verification-code':
+          setError('The OTP you entered is invalid. Please try again.');
+          break;
+        default:
+          setError('Failed to verify OTP. Please try again.');
+          break;
+      }
     }
   };
 
