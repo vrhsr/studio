@@ -35,8 +35,8 @@ export default function RepLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="relative w-full max-w-md shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center p-4" style={{backgroundColor: '#EAF6FA'}}>
+      <Card className="relative w-full max-w-md shadow-2xl" style={{backgroundColor: 'white'}}>
         <Button variant="ghost" size="icon" className="absolute left-4 top-4" asChild>
           <Link href="/">
             <ArrowLeft className="h-4 w-4" />
@@ -44,7 +44,7 @@ export default function RepLoginPage() {
           </Link>
         </Button>
         <CardHeader className="pt-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/20">
             <Stethoscope className="h-8 w-8 text-primary" />
           </div>
           <CardTitle className="font-headline text-3xl">
@@ -68,7 +68,7 @@ export default function RepLoginPage() {
                   onChange={(e) => setPhoneNumber(e.target.value)}
                 />
               </div>
-              <Button type="submit" className="w-full py-6 text-base font-bold">
+              <Button type="submit" className="w-full bg-accent py-6 text-base font-bold text-white">
                 Send OTP
               </Button>
             </form>
@@ -81,7 +81,7 @@ export default function RepLoginPage() {
                   An OTP has been sent to {phoneNumber}.
                 </p>
               </div>
-              <Button type="submit" className="w-full py-6 text-base font-bold">
+              <Button type="submit" className="w-full bg-accent py-6 text-base font-bold text-white">
                 Verify & Login
               </Button>
               <Button variant="link" onClick={() => setStep('phone')}>

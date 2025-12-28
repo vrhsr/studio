@@ -21,7 +21,7 @@ import {
   Presentation,
   LogOut,
   Stethoscope,
-  Map,
+  Building,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,7 @@ const navItems = [
   { href: '/admin/reps', icon: Users, label: 'Representatives' },
   { href: '/admin/doctors', icon: HeartPulse, label: 'Doctors' },
   { href: '/admin/presentations', icon: Presentation, label: 'Presentations' },
-  { href: '/admin/cities', icon: Map, label: 'Cities' },
+  { href: '/admin/cities', icon: Building, label: 'Cities' },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -47,7 +47,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20">
               <Stethoscope className="h-6 w-6 text-primary" />
             </div>
-            <h1 className="font-headline text-xl font-bold">SPICASG</h1>
+            <h1 className="font-headline text-xl font-bold">MediPPT</h1>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -76,7 +76,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="flex flex-col">
               <span className="text-sm font-semibold">Admin User</span>
               <span className="text-xs text-muted-foreground">
-                admin@spicasg.com
+                admin@medippt.com
               </span>
             </div>
             <Button variant="ghost" size="icon" className="ml-auto" asChild>
@@ -88,7 +88,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm lg:px-6">
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <h2 className="font-headline text-lg font-semibold">
             {navItems.find((item) => pathname.startsWith(item.href))?.label ||
