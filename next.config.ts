@@ -1,5 +1,7 @@
 import type {NextConfig} from 'next';
 
+console.log("ENV CHECK:", process.env.FIREBASE_SERVICE_ACCOUNT?.length);
+
 const nextConfig: NextConfig = {
   /* config options here */
   typescript: {
