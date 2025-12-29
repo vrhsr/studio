@@ -22,7 +22,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { initializeApp, getApps, App, applicationDefault } from 'firebase-admin/app';
 import { CITIES } from '@/lib/cities';
 
 // Define Zod schemas for input and output types
@@ -52,9 +52,9 @@ function getFirebaseAdminApp(): App {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-  // This relies on GOOGLE_APPLICATION_CREDENTIALS env var being set
-  // in your server environment. It's the standard way to authenticate.
-  return initializeApp();
+  return initializeApp({
+    credential: applicationDefault(),
+  });
 }
 
 /**
@@ -166,16 +166,16 @@ const listAllUsersFlow = ai.defineFlow(
           uid: user.uid,
           email: user.email,
           displayName: firestoreUser?.name || user.displayName,
-          role: (user.customClaims?.['role'] as 'admin' | 'rep' | undefined),
-          city: (user.customClaims?.['city'] as string | undefined),
+          role: (firestoreUser?.role as 'admin' | 'rep' | undefined),
+          city: (firestoreUser?.city as string | undefined),
         };
       });
 
       return users;
     } catch (error: any) {
       console.error('Error listing users:', error);
-      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token')) {
-          throw new Error('Failed to list users: The backend is not authenticated. This is likely due to missing Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud.');
+      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+          throw new Error('Failed to list users: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to list users: ${error.message}`);
     }
@@ -238,8 +238,8 @@ const createUserFlow = ai.defineFlow(
       if (error.code === 'auth/email-already-exists') {
         throw new Error('A user with this email address already exists.');
       }
-      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token')) {
-          throw new Error('Failed to create user: The backend is not authenticated. This is likely due to missing Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud.');
+      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+          throw new Error('Failed to create user: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to create user: ${error.message}`);
     }

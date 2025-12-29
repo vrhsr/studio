@@ -28,8 +28,9 @@ service cloud.firestore {
     match /users/{userId} {
       // Admins can read/write any user document.
       // A user can read/write their own document.
-      allow read, write: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
+      allow get, write: if isOwner(userId) || isAdmin();
+      // Admins can list all users. Authenticated users can query for reps.
+      allow list: if isAdmin() || (request.query.limit <= 100 && request.query.filters.size() == 1 && request.query.filters[0].field == "role" && request.query.filters[0].op == "==" && request.query.filters[0].value == "rep");
     }
 
     // Rules for the 'cities' collection
