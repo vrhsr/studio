@@ -5,17 +5,14 @@
  * @fileoverview This component is the primary admin interface for managing user roles and city assignments.
  *
  * How it works:
- * 1.  **Fetch Users**: On component mount, it calls the `listAllUsers` server flow. This flow uses the
- *     Firebase Admin SDK on the backend to securely fetch a list of all users from Firebase Auth.
- * 2.  **Display Users**: The fetched users are displayed in a table with dropdowns for `Role` and `City`.
- * 3.  **Update Roles/Cities**: When an admin changes a value in a dropdown, it triggers the corresponding
- *     `setUserRole` or `setUserCity` server flow.
- * 4.  **Secure Backend Update**: These server flows use the Firebase Admin SDK to set custom claims
- *     (e.g., `{ role: 'admin' }`) on the user's authentication token. These
- *     claims are what Firestore Security Rules use to grant permissions.
- * 5.  **State Update**: The local component state is updated optimistically to reflect the change immediately
- *     in the UI. The user must log out and log back in for the new claims to be reflected in their token
- *     and for security rules to apply the new permissions.
+ * 1.  **Conditional Rendering based on Role**: The page first checks the role of the current user.
+ * 2.  **Admin View**: If the user's role is 'admin', it fetches and displays the full user list,
+ *     allowing the admin to manage roles and cities for other users via secure Genkit flows.
+ * 3.  **Non-Admin View**: If the user is not an admin, it displays a "Permission Denied" message.
+ * 4.  **One-Time Bootstrap**: As a special exception, if the logged-in user is not an admin BUT their
+ *     UID matches the hardcoded `FIRST_ADMIN_UID`, a "Bootstrap Admin Role" button is displayed.
+ *     This is a secure, one-time mechanism for the first user to grant themselves admin privileges.
+ *     Once they use it, log out, and log back in, they will get the admin view and the button will disappear forever.
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -207,12 +204,12 @@ export default function UsersPage() {
                  {currentUser?.uid === FIRST_ADMIN_UID ? (
                     <div className="space-y-4">
                         <p>You appear to be the designated first administrator, but your account doesn't have the 'admin' role yet. Click the button below to grant yourself admin privileges.</p>
-                        <p className="text-sm text-muted-foreground">This is a one-time action. After using it, you should remove this button from the code.</p>
+                        <p className="text-sm text-muted-foreground">This is a one-time action. After using it, you must log out and log back in for the changes to take effect.</p>
                         <Button onClick={handleBootstrap}>
                             <ShieldQuestion className="mr-2 h-4 w-4" />
                             Bootstrap Admin Role
                         </Button>
-                        <p className="text-sm text-muted-foreground">After clicking, you must log out and log back in for the changes to take effect.</p>
+                        {error && <p className="mt-4 text-primary">{error}</p>}
                     </div>
                 ) : (
                     <p>{error || "Contact an administrator to get the required permissions."}</p>
@@ -284,7 +281,7 @@ export default function UsersPage() {
                     <TableCell>
                        <Select
                         value={user.city || ''}
-                        onValuechange={(value: string) =>
+                        onValueChange={(value: string) =>
                           handleCityChange(user.uid, value)
                         }
                         disabled={user.role !== 'rep' || isLoadingCities}
