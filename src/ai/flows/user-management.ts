@@ -258,6 +258,9 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
       
       // Also update the user's document in Firestore.
       await adminFirestore.collection('users').doc(uid).set({ role: 'admin' }, { merge: true });
+      
+      // Invalidate the user's existing tokens to force a refresh on the client.
+      await adminAuth.revokeRefreshTokens(uid);
 
       const message = `Successfully set role 'admin' for user ${uid}. Please log out and log back in.`;
       console.log(message);

@@ -153,6 +153,7 @@ export default function UsersPage() {
 
   const handleBootstrap = async () => {
     if (!currentUser) return;
+    toast({ title: 'Attempting to grant admin role...', description: 'Please wait.' });
     try {
         const result = await bootstrapFirstAdmin(currentUser.uid);
         if (result.success) {
@@ -206,17 +207,8 @@ export default function UsersPage() {
                  {currentUser?.uid === FIRST_ADMIN_UID ? (
                     <div className="space-y-4">
                         <p>You appear to be the designated first administrator, but your account doesn't have the 'admin' role yet. Click the button below to grant yourself admin privileges.</p>
-                        <p className="text-sm text-muted-foreground">This is a temporary one-time action. After using it, you must delete the API route at /api/bootstrap-admin.</p>
-                        <Button onClick={async () => {
-                           toast({ title: 'Attempting to grant admin role...', description: 'Please wait.' });
-                           const response = await fetch('/api/bootstrap-admin');
-                           const data = await response.json();
-                           if (data.success) {
-                            toast({ title: 'Success!', description: data.message });
-                           } else {
-                            toast({ variant: 'destructive', title: 'Error', description: data.message || 'An unknown error occurred.' });
-                           }
-                        }}>
+                        <p className="text-sm text-muted-foreground">This is a one-time action. After using it, you should remove this button from the code.</p>
+                        <Button onClick={handleBootstrap}>
                             <ShieldQuestion className="mr-2 h-4 w-4" />
                             Bootstrap Admin Role
                         </Button>
@@ -292,7 +284,7 @@ export default function UsersPage() {
                     <TableCell>
                        <Select
                         value={user.city || ''}
-                        onValueChange={(value: string) =>
+                        onValuechange={(value: string) =>
                           handleCityChange(user.uid, value)
                         }
                         disabled={user.role !== 'rep' || isLoadingCities}
