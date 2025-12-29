@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Lock } from 'lucide-react';
 
 type Slide = {
   id: string;
@@ -58,17 +57,6 @@ export default function SlidesPage() {
 
                 <div className="absolute bottom-2 left-2 text-left text-white">
                   <p className="text-sm font-bold">{slide.medicineName}</p>
-                </div>
-
-                <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-sm font-bold text-foreground">
-                  {slide.number}
-                </div>
-
-                <div
-                  className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary/80 text-secondary-foreground"
-                  title="This slide is standard and cannot be edited."
-                >
-                  <Lock className="h-3 w-3" />
                 </div>
               </div>
             ))}
