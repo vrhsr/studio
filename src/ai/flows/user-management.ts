@@ -22,9 +22,6 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
 
-// Check if the environment variable is loaded. This will log on the server.
-console.log("ENV CHECK:", process.env.FIREBASE_SERVICE_ACCOUNT?.length);
-
 // Define Zod schemas for input and output types
 const SetUserRoleInputSchema = z.object({
   uid: z.string().describe('The unique ID of the user.'),
@@ -68,6 +65,9 @@ const setUserRoleFlow = ai.defineFlow(
       
       // Update the user's document in Firestore
       await adminFirestore.collection('users').doc(uid).set({ role }, { merge: true });
+      
+      // Invalidate the user's existing tokens to force a refresh on the client.
+      await adminAuth.revokeRefreshTokens(uid);
 
       console.log(`Successfully set role '${role}' for user ${uid}`);
       return { success: true };
@@ -105,6 +105,9 @@ const setUserCityFlow = ai.defineFlow(
 
       // Update the user's document in Firestore
       await adminFirestore.collection('users').doc(uid).set({ city }, { merge: true });
+      
+      // Invalidate the user's existing tokens to force a refresh on the client.
+      await adminAuth.revokeRefreshTokens(uid);
 
       console.log(`Successfully set city '${city}' for user ${uid}`);
       return { success: true };

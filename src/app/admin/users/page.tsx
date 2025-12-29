@@ -91,37 +91,12 @@ export default function UsersPage() {
     }
   }, [fetchUsers, currentUserRole, isUserLoading]);
 
-  const handleBootstrapAdmin = async () => {
-    if (!currentUser) {
-        toast({ variant: 'destructive', title: 'Not logged in', description: 'You must be logged in to perform this action.' });
-        return;
-    }
-    try {
-        const result = await bootstrapFirstAdmin(currentUser.uid);
-        if (result.success) {
-            toast({
-                title: 'Admin Bootstrap Success',
-                description: 'Role set to admin. Please log out and log back in for changes to take effect.',
-            });
-        } else {
-            throw new Error(result.message);
-        }
-    } catch (e: any) {
-        console.error('Failed to bootstrap admin:', e);
-        toast({
-            variant: 'destructive',
-            title: 'Admin Bootstrap Failed',
-            description: e.message || 'An unknown error occurred.',
-        });
-    }
-  };
-
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
       await setUserRole({ uid, role: newRole });
       setUsers((prevUsers) =>
         prevUsers.map((user) =>
-          user.uid === uid ? { ...user, role: newRole } : user
+          user.uid === uid ? { ...user, role: newRole, city: user.role === 'admin' ? undefined : user.city } : user
         )
       );
       toast({
@@ -183,27 +158,13 @@ export default function UsersPage() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline">Permission Denied & Bootstrap</CardTitle>
+                <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
                 <CardDescription>
-                  You do not have the 'admin' role. If you are the first user, you must bootstrap your admin role.
+                  You do not have the necessary permissions to view this page. Please contact an administrator if you believe this is an error.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-                <div>
-                  <h3 className="font-bold">Current User UID:</h3>
-                  <pre className="mt-1 rounded-md bg-muted p-2 font-mono text-xs">{currentUser?.uid || 'Not available'}</pre>
-                </div>
-                 <div>
-                  <h3 className="font-bold">Current User Role (from token claim):</h3>
-                  <pre className="mt-1 rounded-md bg-muted p-2 font-mono text-xs">{currentUserRole || 'null'}</pre>
-                </div>
-                 <div>
-                  <h3 className="font-bold">Instructions:</h3>
-                  <p>
-                    If the role is not 'admin', the bootstrap process failed. The most likely cause is a misconfigured `FIREBASE_SERVICE_ACCOUNT` in your `.env.local` file. Please ensure this is a one-line JSON string, restart the server, and click the button below.
-                  </p>
-                </div>
-                <Button onClick={handleBootstrapAdmin}>Bootstrap Admin Role</Button>
+            <CardContent>
+                <p>This page is restricted to users with the 'admin' role.</p>
             </CardContent>
         </Card>
     )
