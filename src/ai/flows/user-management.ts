@@ -163,7 +163,7 @@ const listAllUsersFlow = ai.defineFlow(
     {
       console.error('Error listing users:', error);
       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to list users: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
+          throw new Error('Failed to list users: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment has the necessary IAM roles.');
       }
       throw new Error(`Failed to list users: ${error.message}`);
     }

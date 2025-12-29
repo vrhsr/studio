@@ -57,6 +57,7 @@ export default function UsersPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
+  const [isBootstrapping, setIsBootstrapping] = useState(false);
 
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
@@ -90,6 +91,38 @@ export default function UsersPage() {
       setIsLoading(false);
     }
   }, [fetchUsers, currentUserRole, isUserLoading]);
+  
+  const handleBootstrap = async () => {
+    if (!currentUser) {
+        toast({ variant: "destructive", title: "Not logged in", description: "You must be logged in to bootstrap the admin role." });
+        return;
+    }
+    setIsBootstrapping(true);
+    try {
+        const result = await bootstrapFirstAdmin(currentUser.uid);
+        if (result.success) {
+            toast({
+                title: "Bootstrap Successful!",
+                description: "Admin role granted. Please log out and log back in for the changes to take effect.",
+            });
+        } else {
+             toast({
+                variant: "destructive",
+                title: "Bootstrap Failed",
+                description: result.message || "The bootstrap process failed. Check the logs.",
+            });
+        }
+    } catch (e: any) {
+        console.error("Bootstrap error:", e);
+        toast({
+            variant: "destructive",
+            title: "Bootstrap Error",
+            description: e.message || "An unexpected error occurred during bootstrap.",
+        });
+    } finally {
+        setIsBootstrapping(false);
+    }
+  };
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
@@ -160,11 +193,15 @@ export default function UsersPage() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
                 <CardDescription>
-                  You do not have the necessary permissions to view this page. Please contact an administrator if you believe this is an error.
+                  You do not have the necessary permissions to view this page. This is because your account does not have the 'admin' role.
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <p>This page is restricted to users with the 'admin' role.</p>
+                <p className="mb-4">To solve this, click the button below to grant the admin role to your account. You only need to do this once. After clicking, you must log out and log back in.</p>
+                <Button onClick={handleBootstrap} disabled={isBootstrapping}>
+                    {isBootstrapping && <Loader className="mr-2 h-4 w-4 animate-spin" />}
+                    Bootstrap Admin Role
+                </Button>
             </CardContent>
         </Card>
     )
