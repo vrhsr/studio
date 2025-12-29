@@ -36,7 +36,7 @@ const SetUserCityInputSchema = z.object({
   uid: z.string().describe('The unique ID of the user.'),
   city: z.string().describe('The city to assign to the user.'),
 });
-export type SetUserCityInput = z-infer<typeof SetUserCityInputSchema>;
+export type SetUserCityInput = z.infer<typeof SetUserCityInputSchema>;
 
 const CreateUserInputSchema = z.object({
     name: z.string(),
