@@ -84,7 +84,7 @@ export default function UsersPage() {
       setUsers(userList);
     } catch (e: any) {
       console.error('Failed to fetch users:', e);
-      setError('Could not load user data. You may not have the required permissions.');
+      setError('Could not load user data. This is likely a permissions issue with your backend environment. Ensure your service account credentials are set correctly.');
       toast({
         variant: 'destructive',
         title: 'Error fetching users',
@@ -206,9 +206,19 @@ export default function UsersPage() {
                  {currentUser?.uid === FIRST_ADMIN_UID ? (
                     <div className="space-y-4">
                         <p>You appear to be the designated first administrator, but your account doesn't have the 'admin' role yet. Click the button below to grant yourself admin privileges.</p>
-                        <Button onClick={handleBootstrap}>
+                        <p className="text-sm text-muted-foreground">This is a temporary one-time action. After using it, you must delete the API route at /api/bootstrap-admin.</p>
+                        <Button onClick={async () => {
+                           toast({ title: 'Attempting to grant admin role...', description: 'Please wait.' });
+                           const response = await fetch('/api/bootstrap-admin');
+                           const data = await response.json();
+                           if (data.success) {
+                            toast({ title: 'Success!', description: data.message });
+                           } else {
+                            toast({ variant: 'destructive', title: 'Error', description: data.message || 'An unknown error occurred.' });
+                           }
+                        }}>
                             <ShieldQuestion className="mr-2 h-4 w-4" />
-                            Make Me Admin
+                            Bootstrap Admin Role
                         </Button>
                         <p className="text-sm text-muted-foreground">After clicking, you must log out and log back in for the changes to take effect.</p>
                     </div>

@@ -21,9 +21,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
-import { initializeApp, getApps, App, applicationDefault } from 'firebase-admin/app';
+import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
 
 // Define Zod schemas for input and output types
 const SetUserRoleInputSchema = z.object({
@@ -47,16 +45,6 @@ const CreateUserInputSchema = z.object({
 });
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 
-// Initialize Firebase Admin SDK
-function getFirebaseAdminApp(): App {
-  if (getApps().length > 0) {
-    return getApps()[0];
-  }
-  return initializeApp({
-    credential: applicationDefault(),
-  });
-}
-
 /**
  * A secure flow to set a custom role on a Firebase user.
  * This should be protected and only accessible by admins.
@@ -68,26 +56,22 @@ const setUserRoleFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean() }),
   },
   async ({ uid, role }) => {
-    const adminApp = getFirebaseAdminApp();
-    const auth = getAuth(adminApp);
-    const firestore = getFirestore(adminApp);
-
     try {
       // Get existing claims to avoid overwriting them
-      const userRecord = await auth.getUser(uid);
+      const userRecord = await adminAuth.getUser(uid);
       const currentClaims = userRecord.customClaims || {};
 
       // Set the new role claim in Auth
-      await auth.setCustomUserClaims(uid, { ...currentClaims, role });
+      await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role });
       
       // Update the user's document in Firestore
-      await firestore.collection('users').doc(uid).set({ role }, { merge: true });
+      await adminFirestore.collection('users').doc(uid).set({ role }, { merge: true });
 
       console.log(`Successfully set role '${role}' for user ${uid}`);
       return { success: true };
     } catch (error: any) {
       console.error('Error setting custom claim:', error);
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to set user role: ${error.message}`);
@@ -109,26 +93,22 @@ const setUserCityFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean() }),
   },
   async ({ uid, city }) => {
-    const adminApp = getFirebaseAdminApp();
-    const auth = getAuth(adminApp);
-    const firestore = getFirestore(adminApp);
-
     try {
       // Get existing claims to avoid overwriting them
-      const userRecord = await auth.getUser(uid);
+      const userRecord = await adminAuth.getUser(uid);
       const currentClaims = userRecord.customClaims || {};
 
       // Set the new city claim in Auth
-      await auth.setCustomUserClaims(uid, { ...currentClaims, city });
+      await adminAuth.setCustomUserClaims(uid, { ...currentClaims, city });
 
       // Update the user's document in Firestore
-      await firestore.collection('users').doc(uid).set({ city }, { merge: true });
+      await adminFirestore.collection('users').doc(uid).set({ city }, { merge: true });
 
       console.log(`Successfully set city '${city}' for user ${uid}`);
       return { success: true };
     } catch (error: any) {
       console.error('Error setting city claim:', error);
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to set city: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to set user city: ${error.message}`);
@@ -156,14 +136,10 @@ const listAllUsersFlow = ai.defineFlow(
     })),
   },
   async () => {
-    const adminApp = getFirebaseAdminApp();
-    const auth = getAuth(adminApp);
-    const firestore = getFirestore(adminApp);
-
     try {
-      const userRecords = await auth.listUsers();
+      const userRecords = await adminAuth.listUsers();
       
-      const userDocs = await firestore.collection('users').get();
+      const userDocs = await adminFirestore.collection('users').get();
       const userDocsData = new Map(userDocs.docs.map(doc => [doc.id, doc.data()]));
 
       const users = userRecords.users.map(user => {
@@ -180,7 +156,7 @@ const listAllUsersFlow = ai.defineFlow(
       return users;
     } catch (error: any) {
       console.error('Error listing users:', error);
-      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to list users: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to list users: ${error.message}`);
@@ -202,16 +178,12 @@ const createUserFlow = ai.defineFlow(
     outputSchema: z.object({ uid: z.string() }),
   },
   async ({ email, name, phone, city, role }) => {
-    const adminApp = getFirebaseAdminApp();
-    const auth = getAuth(adminApp);
-    const firestore = getFirestore(adminApp);
-
     try {
       // 1. Create the user in Firebase Auth
       // A temporary, secure random password is created for the user.
       // They will need to use the "Forgot Password" flow to set their own.
       const temporaryPassword = Math.random().toString(36).slice(-8);
-      const userRecord = await auth.createUser({
+      const userRecord = await adminAuth.createUser({
         email,
         password: temporaryPassword,
         displayName: name,
@@ -219,10 +191,10 @@ const createUserFlow = ai.defineFlow(
       const { uid } = userRecord;
 
       // 2. Set custom claims for role and city
-      await auth.setCustomUserClaims(uid, { role, city });
+      await adminAuth.setCustomUserClaims(uid, { role, city });
 
       // 3. Create a corresponding user document in Firestore
-      await firestore.collection('users').doc(uid).set({
+      await adminFirestore.collection('users').doc(uid).set({
         name,
         email,
         phone,
@@ -239,12 +211,12 @@ const createUserFlow = ai.defineFlow(
       console.log(`User ${email} created with temporary password: ${temporaryPassword}. They should reset it.`);
 
       return { uid };
-    } catch (error: any) {
+    } catch (error: any) => {
       console.error('Error creating new user:', error);
       if (error.code === 'auth/email-already-exists') {
         throw new Error('A user with this email address already exists.');
       }
-      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to create user: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to create user: ${error.message}`);
@@ -276,27 +248,23 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
       return { success: false, message: "This function is only for the initial admin bootstrap." };
     }
 
-    const adminApp = getFirebaseAdminApp();
-    const auth = getAuth(adminApp);
-    const firestore = getFirestore(adminApp);
-
     try {
       // Get existing claims to avoid overwriting them.
-      const userRecord = await auth.getUser(uid);
+      const userRecord = await adminAuth.getUser(uid);
       const currentClaims = userRecord.customClaims || {};
 
       // Set the new role claim in Auth.
-      await auth.setCustomUserClaims(uid, { ...currentClaims, role: 'admin' });
+      await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role: 'admin' });
       
       // Also update the user's document in Firestore.
-      await firestore.collection('users').doc(uid).set({ role: 'admin' }, { merge: true });
+      await adminFirestore.collection('users').doc(uid).set({ role: 'admin' }, { merge: true });
 
       const message = `Successfully set role 'admin' for user ${uid}. Please log out and log back in.`;
       console.log(message);
       return { success: true, message };
     } catch (error: any) {
       console.error('Error bootstrapping first admin:', error);
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. Ensure your server environment has valid Google Application Credentials.');
       }
       throw new Error(`Failed to bootstrap admin: ${error.message}`);
