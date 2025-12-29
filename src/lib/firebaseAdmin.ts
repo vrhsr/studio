@@ -27,11 +27,21 @@ function getServiceAccount(): ServiceAccount {
   }
   
   try {
-    return JSON.parse(serviceAccountJson);
-  } catch (e) {
+    // This is a common issue: .env files don't handle multiline strings well.
+    // The private key from the downloaded JSON has real newlines. When pasted
+    // into a .env file, they break JSON.parse. This regex specifically finds
+    // the private_key field and replaces the literal newlines within its
+    // value with the escaped `\n` sequence that JSON.parse expects.
+    const sanitizedJson = serviceAccountJson.replace(/"private_key": "-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----"/s, (match, p1) => {
+        const keyContent = p1.replace(/\n/g, '\\n');
+        return `"private_key": "-----BEGIN PRIVATE KEY-----${keyContent}-----END PRIVATE KEY-----"`;
+    });
+    
+    return JSON.parse(sanitizedJson);
+  } catch (e: any) {
     throw new Error(
-      'Failed to parse FIREBASE_SERVICE_ACCOUNT. ' +
-      'Make sure you have copied the entire JSON object correctly.'
+      `Failed to parse FIREBASE_SERVICE_ACCOUNT. Error: ${e.message}. ` +
+      'Ensure the environment variable is a valid JSON string, with newlines in the private key properly escaped.'
     );
   }
 }
