@@ -51,12 +51,34 @@ if (!admin.apps.length) {
       credential: admin.credential.cert(serviceAccount),
     });
   } catch (e: any) {
-    console.error(
-      'Failed to parse or use FIREBASE_SERVICE_ACCOUNT. Make sure it is a valid, single-line JSON string in your .env.local file.',
-      e
-    );
     throw new Error(
-      'Firebase Admin SDK initialization failed. The FIREBASE_SERVICE_ACCOUNT variable was found but could not be parsed. Check server logs for details.'
+      `
+      
+      ================================================================================
+      FIREBASE ADMIN SDK PARSING ERROR
+      ================================================================================
+      The 'FIREBASE_SERVICE_ACCOUNT' environment variable was found, but it could
+      not be parsed as valid JSON. This is almost always a formatting error.
+
+      TO FIX THIS:
+      1. Open your '.env.local' file.
+
+      2. Ensure the ENTIRE service account content is on a SINGLE line. There
+         should be no line breaks except for the '\\n' characters inside the
+         private key string itself.
+
+      3. VERY IMPORTANT: The 'private_key' field in your JSON should look like this:
+         "private_key": "-----BEGIN PRIVATE KEY-----\\nYOUR_KEY_PART_1\\nYOUR_KEY_PART_2\\n...\\n-----END PRIVATE KEY-----\\n"
+
+      4. Double-check that there are no unescaped double quotes inside the JSON
+         string.
+
+      5. Restart your development server after saving the changes.
+
+      Original parsing error: ${e.message}
+      ================================================================================
+      
+      `
     );
   }
 }
