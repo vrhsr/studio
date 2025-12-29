@@ -7,7 +7,6 @@ const allSlides = Array.from({ length: 36 }, (_, i) => ({
   id: `slide-${i + 1}`,
   number: i + 1,
   url: `https://placehold.co/1920x1080/000000/FFF?text=Slide+${i + 1}`,
-  medicineName: `Glimiprex ${i % 3 + 1}mg`, // Example medicine name
 }));
 
 export default function SlidesPage() {
@@ -27,22 +26,16 @@ export default function SlidesPage() {
             {allSlides.map((slide) => (
               <div
                 key={slide.id}
-                className="group relative flex flex-col items-center justify-center gap-2 overflow-hidden rounded-lg border bg-card p-4 text-center"
+                className="group relative aspect-[16/9] w-full overflow-hidden rounded-lg border bg-card text-center transition-all hover:border-primary/50 hover:shadow-md"
               >
-                <div className="relative h-12 w-20 overflow-hidden rounded-md">
-                  <img
-                    src={slide.url}
-                    alt={`Slide ${slide.number}`}
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-primary/30" />
-                </div>
-
-                <div className="flex flex-col">
-                  <h3 className="text-sm font-semibold">{slide.medicineName}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Template: Slide {slide.number}
-                  </p>
+                <img
+                  src={slide.url}
+                  alt={`Slide ${slide.number}`}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                <div className="absolute bottom-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-sm font-bold text-foreground">
+                  {slide.number}
                 </div>
               </div>
             ))}
