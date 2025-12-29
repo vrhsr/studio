@@ -53,6 +53,7 @@ function getFirebaseAdminApp(): App {
     return getApps()[0];
   }
   // This relies on GOOGLE_APPLICATION_CREDENTIALS env var being set
+  // in your server environment. It's the standard way to authenticate.
   return initializeApp();
 }
 
