@@ -2,7 +2,7 @@ import admin from 'firebase-admin';
 
 // This is the critical diagnostic step. It will log the content of the environment variable
 // to the server console when this file is loaded.
-console.log("ENV CHECK:", process.env.FIREBASE_SERVICE_ACCOUNT);
+console.log("ENV CHECK:", process.env.FIREBASE_SERVICE_ACCOUNT?.length);
 
 if (!admin.apps.length) {
   // Check if the service account key is available in the environment
