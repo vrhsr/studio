@@ -10,7 +10,7 @@
  * 3.  **Update Roles/Cities**: When an admin changes a value in a dropdown, it triggers the corresponding
  *     `setUserRole` or `setUserCity` server flow.
  * 4.  **Secure Backend Update**: These server flows use the Firebase Admin SDK to set custom claims
- *     (e.g., `{ role: 'admin' }` or `{ city: 'HOSUR' }`) on the user's authentication token. These
+ *     (e.g., `{ role: 'admin' }`) on the user's authentication token. These
  *     claims are what Firestore Security Rules use to grant permissions.
  * 5.  **State Update**: The local component state is updated optimistically to reflect the change immediately
  *     in the UI. The user must log out and log back in for the new claims to be reflected in their token
@@ -43,11 +43,13 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { listAllUsers, setUserRole, setUserCity } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
-import { Loader } from 'lucide-react';
+import { Loader, PlusCircle, Users } from 'lucide-react';
 import { z } from 'zod';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
+import { AddRepDialog } from '../reps/AddRepDialog';
+import { Button } from '@/components/ui/button';
 
 const RoleUserSchema = z.object({
   uid: z.string(),
@@ -151,9 +153,14 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-headline text-3xl font-bold tracking-tight">
-        Users & Roles Management
-      </h1>
+       <div className="flex items-center justify-between">
+        <h1 className="font-headline text-3xl font-bold tracking-tight">
+          Users & Roles Management
+        </h1>
+        <AddRepDialog onRepAdded={fetchUsers} triggerButton={
+            <Button><Users className="mr-2 h-4 w-4" /> Add User</Button>
+        } />
+      </div>
       <Card>
         <CardHeader>
           <CardTitle className="font-headline">All Users</CardTitle>
