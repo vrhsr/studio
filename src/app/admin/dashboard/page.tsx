@@ -5,7 +5,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from '@/components/ui/card';
 import {
   Table,
@@ -26,22 +25,11 @@ import {
   AlertCircle,
   PlusCircle,
   UploadCloud,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
 import React from 'react';
 import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
-} from '@/components/ui/chart';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 // Mock Data based on the provided requirements
 const stats = [
@@ -80,69 +68,54 @@ const stats = [
 ];
 
 const recentActivity = [
-    {
-        by: 'Admin',
-        action: 'Generated PPT for Dr. Senthil - Salem',
-        time: '2m ago'
-    },
-    {
-        by: 'Rep: Ravi',
-        action: 'Requested slide change for Dr. Kumar',
-        time: '15m ago'
-    },
-    {
-        by: 'System',
-        action: 'Auto-regenerated PPT for a Dharmapuri doctor',
-        time: '45m ago'
-    },
-    {
-        by: 'Admin',
-        action: 'Added new slide template #27',
-        time: '1h ago'
-    }
-]
+  {
+    by: 'Admin',
+    action: 'Generated PPT for Dr. Senthil - Salem',
+    time: '2m ago',
+  },
+  {
+    by: 'Rep: Ravi',
+    action: 'Requested slide change for Dr. Kumar',
+    time: '15m ago',
+  },
+  {
+    by: 'System',
+    action: 'Auto-regenerated PPT for a Dharmapuri doctor',
+    time: '45m ago',
+  },
+  {
+    by: 'Admin',
+    action: 'Added new slide template #27',
+    time: '1h ago',
+  },
+];
 
 const doctorStatusByCity = [
-    {
-        city: 'HOSUR',
-        updated: 12,
-        pending: 2,
-        error: 0
-    },
-    {
-        city: 'DHARMAPURI',
-        updated: 7,
-        pending: 0,
-        error: 1
-    },
-    {
-        city: 'SALEM',
-        updated: 15,
-        pending: 0,
-        error: 0
-    },
-    {
-        city: 'KALLAKURICHI',
-        updated: 6,
-        pending: 3,
-        error: 0
-    },
-]
-
-const chartConfig = {
-  updated: {
-    label: 'Updated',
-    color: 'hsl(var(--primary))',
+  {
+    city: 'Hosur',
+    updated: 12,
+    pending: 2,
+    error: 0,
   },
-  pending: {
-    label: 'Pending',
-    color: 'hsl(var(--secondary))',
+  {
+    city: 'Dharmapuri',
+    updated: 7,
+    pending: 0,
+    error: 1,
   },
-  error: {
-    label: 'Error',
-    color: 'hsl(var(--destructive))',
+  {
+    city: 'Salem',
+    updated: 15,
+    pending: 0,
+    error: 0,
   },
-};
+  {
+    city: 'Kallakurichi',
+    updated: 6,
+    pending: 3,
+    error: 0,
+  },
+];
 
 export default function AdminDashboardPage() {
   const handleRepAdded = () => {
@@ -155,15 +128,18 @@ export default function AdminDashboardPage() {
     console.log("A new doctor has been added from the dashboard.");
   }
 
+  const getStatusBadge = (status: { updated: number, pending: number, error: number }) => {
+    if (status.error > 0) return <Badge variant="destructive">Error</Badge>;
+    if (status.pending > 0) return <Badge variant="secondary">Pending</Badge>;
+    return <Badge>Ready</Badge>;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-            <h1 className="font-headline text-3xl font-bold tracking-tight">
-            Dashboard
-            </h1>
-            <p className="text-muted-foreground">An overview of the system status.</p>
-        </div>
+        <h1 className="font-headline text-3xl font-bold tracking-tight">
+          Dashboard
+        </h1>
         <div className="flex flex-col gap-2 md:flex-row">
             <AddDoctorDialog onDoctorAdded={handleDoctorAdded} triggerButton={
               <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
@@ -194,12 +170,11 @@ export default function AdminDashboardPage() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-2">
         {/* Recent Activity Log */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-headline">Recent Activity</CardTitle>
-            <CardDescription>An audit trail of recent system events.</CardDescription>
+            <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
@@ -219,30 +194,39 @@ export default function AdminDashboardPage() {
         </Card>
         
         {/* Doctor Overview Widget */}
-        <Card className="lg:col-span-3">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-headline">Presentation Status by City</CardTitle>
-            <CardDescription>Generated PPT status for all doctors.</CardDescription>
+            <CardTitle>Presentation Status by City</CardTitle>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
-              <BarChart accessibilityLayer data={doctorStatusByCity}>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="city"
-                  tickLine={false}
-                  tickMargin={10}
-                  axisLine={false}
-                  tickFormatter={(value) => value.substring(0, 3)}
-                />
-                <YAxis />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="updated" stackId="a" fill="var(--color-updated)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="pending" stackId="a" fill="var(--color-pending)" />
-                <Bar dataKey="error" stackId="a" fill="var(--color-error)" />
-              </BarChart>
-            </ChartContainer>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>City</TableHead>
+                  <TableHead>Updated</TableHead>
+                  <TableHead>Pending</TableHead>
+                  <TableHead>Errors</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {doctorStatusByCity.map((city) => (
+                  <TableRow key={city.city}>
+                    <TableCell className="font-medium">{city.city}</TableCell>
+                    <TableCell>{city.updated}</TableCell>
+                    <TableCell>{city.pending}</TableCell>
+                    <TableCell
+                      className={city.error > 0 ? 'text-destructive' : ''}
+                    >
+                      {city.error}
+                    </TableCell>
+                    <TableCell>
+                      {getStatusBadge(city)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       </div>
