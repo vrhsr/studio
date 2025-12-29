@@ -16,7 +16,6 @@
  * - listAllUsers: Securely lists all users from Firebase Auth for the admin panel.
  * - createUser: Creates a new user with an email/password, sets their initial custom claims,
  *   and creates their profile document in Firestore.
- * - bootstrapFirstAdmin: A one-time use flow to grant admin rights to the first user.
  */
 
 import { ai } from '@/ai/genkit';
@@ -231,11 +230,11 @@ export async function createUser(input: CreateUserInput): Promise<{uid: string}>
 
 
 /**
- * !! DANGER: ONE-TIME USE FLOW !!
- * This flow assigns the 'admin' role to a hardcoded user ID.
- * It is intended to be used ONLY ONCE to bootstrap the first admin user.
- * After use, the button triggering this flow should be removed from the UI.
+ * !! DANGER: THIS FLOW IS DISABLED !!
+ * This flow was used to assign the 'admin' role to the first user.
+ * It has been disabled to prevent accidental reuse. Do not re-enable.
  */
+/*
 const bootstrapFirstAdminFlow = ai.defineFlow(
   {
     name: 'bootstrapFirstAdminFlow',
@@ -279,3 +278,4 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
 export async function bootstrapFirstAdmin(uid: string): Promise<{success: boolean, message: string}> {
     return bootstrapFirstAdminFlow(uid);
 }
+*/

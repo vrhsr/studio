@@ -3,16 +3,7 @@
 
 /**
  * @fileoverview This component is the primary admin interface for managing user roles and city assignments.
- *
- * How it works:
- * 1.  **Conditional Rendering based on Role**: The page first checks the role of the current user.
- * 2.  **Admin View**: If the user's role is 'admin', it fetches and displays the full user list,
- *     allowing the admin to manage roles and cities for other users via secure Genkit flows.
- * 3.  **Non-Admin View**: If the user is not an admin, it displays a "Permission Denied" message.
- * 4.  **One-Time Bootstrap**: As a special exception, if the logged-in user is not an admin BUT their
- *     UID matches the hardcoded `FIRST_ADMIN_UID`, a "Bootstrap Admin Role" button is displayed.
- *     This is a secure, one-time mechanism for the first user to grant themselves admin privileges.
- *     Once they use it, log out, and log back in, they will get the admin view and the button will disappear forever.
+ * It is protected by an admin-only guard. Non-admin users will see a "Permission Denied" message.
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -39,7 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader, Users, ShieldQuestion } from 'lucide-react';
 import { z } from 'zod';
@@ -65,7 +56,7 @@ export default function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const firestore = useFirestore();
-  const { user: currentUser, role: currentUserRole } = useUser();
+  const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
 
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
@@ -93,16 +84,14 @@ export default function UsersPage() {
   }, [toast]);
 
   useEffect(() => {
-    // Fetch users ONLY if the current user is already an admin.
-    // This prevents a permission error for new users who need to bootstrap their admin role.
-    if (currentUserRole === 'admin') {
+    // Fetch users ONLY if the current user is an admin.
+    if (!isUserLoading && currentUserRole === 'admin') {
       fetchUsers();
-    } else {
-      // If the user is not an admin, we don't try to fetch the list.
-      // We just stop the loading indicator so the page can render the bootstrap button.
+    } else if (!isUserLoading) {
+      // If the user is not an admin, stop the loading indicator.
       setIsLoading(false);
     }
-  }, [fetchUsers, currentUserRole]);
+  }, [fetchUsers, currentUserRole, isUserLoading]);
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
@@ -148,35 +137,6 @@ export default function UsersPage() {
     }
   };
 
-  const handleBootstrap = async () => {
-    if (!currentUser) return;
-    toast({ title: 'Attempting to grant admin role...', description: 'Please wait.' });
-    try {
-        const result = await bootstrapFirstAdmin(currentUser.uid);
-        if (result.success) {
-            toast({
-                title: 'Admin Role Granted!',
-                description: result.message,
-            });
-            // We can't refetch because the user doesn't have the role yet in their current session.
-            // They need to log out and log back in. The page will show a message.
-            setError("Admin role granted. Please log out and log back in to access this page.");
-        } else {
-             toast({
-                variant: 'destructive',
-                title: 'Bootstrap Failed',
-                description: result.message,
-            });
-        }
-    } catch (e: any) {
-         toast({
-            variant: 'destructive',
-            title: 'Bootstrap Failed',
-            description: e.message || 'An unknown error occurred.',
-        });
-    }
-  };
-
   const getRoleBadge = (role?: 'admin' | 'rep') => {
     if (role === 'admin') {
       return <Badge variant="destructive">Admin</Badge>;
@@ -187,10 +147,15 @@ export default function UsersPage() {
     return <Badge variant="outline">Not Set</Badge>;
   };
   
-  // Designated UID for the first admin from your logs
-  const FIRST_ADMIN_UID = "i7RKC6FSN5VTnRQTgbkDKieEFcz1";
-
-  // This is the view for a non-admin user. It shows either the bootstrap button or a permission denied message.
+  if (isUserLoading) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center">
+        <Loader className="h-8 w-8 animate-spin" />
+      </div>
+    )
+  }
+  
+  // This is the admin-only guard.
   if (currentUserRole !== 'admin') {
     return (
         <Card>
@@ -201,19 +166,7 @@ export default function UsersPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="text-center">
-                 {currentUser?.uid === FIRST_ADMIN_UID ? (
-                    <div className="space-y-4">
-                        <p>You appear to be the designated first administrator, but your account doesn't have the 'admin' role yet. Click the button below to grant yourself admin privileges.</p>
-                        <p className="text-sm text-muted-foreground">This is a one-time action. After using it, you must log out and log back in for the changes to take effect.</p>
-                        <Button onClick={handleBootstrap}>
-                            <ShieldQuestion className="mr-2 h-4 w-4" />
-                            Bootstrap Admin Role
-                        </Button>
-                        {error && <p className="mt-4 text-primary">{error}</p>}
-                    </div>
-                ) : (
-                    <p>{error || "Contact an administrator to get the required permissions."}</p>
-                )}
+                <p>Contact an administrator if you believe you should have access.</p>
             </CardContent>
         </Card>
     )
