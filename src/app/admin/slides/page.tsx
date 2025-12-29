@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 type Slide = {
   id: string;
@@ -36,11 +37,12 @@ type Slide = {
 };
 
 const DEFAULT_SLIDE_MEDICINE_NAME = 'BROLINCTUS-LS';
+const BROSILENTUS_SLIDE_MEDICINE_NAME = 'BROSILENTUS';
 
 export default function SlidesPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
-  
+
   const slidesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'slides') : null),
     [firestore]
@@ -52,21 +54,49 @@ export default function SlidesPage() {
     error,
     forceRefetch,
   } = useCollection<Omit<Slide, 'id'>>(slidesCollection);
+  
+  const brosilentusSlideImage = PlaceHolderImages.find(img => img.id === 'brosilentus-slide');
+
+  const allSlides = useMemo(() => {
+    const dbSlides = slides ? [...slides] : [];
+    
+    // Add the hardcoded BROSILENTUS slide if it's not already in the fetched data
+    // This is a temporary measure until it's properly seeded in the database.
+    if (brosilentusSlideImage && !dbSlides.some(s => s.medicineName === BROSILENTUS_SLIDE_MEDICINE_NAME)) {
+      dbSlides.push({
+        id: 'brosilentus-hardcoded',
+        number: 99, // Assign a temporary unique number
+        url: brosilentusSlideImage.imageUrl,
+        medicineName: BROSILENTUS_SLIDE_MEDICINE_NAME,
+        storagePath: '',
+      });
+    }
+
+    return dbSlides;
+  }, [slides, brosilentusSlideImage]);
 
   const sortedSlides = useMemo(() => {
-    if (!slides) return [];
-    
-    const defaultSlides = slides.filter(s => s.medicineName === DEFAULT_SLIDE_MEDICINE_NAME);
-    const otherSlides = slides
-      .filter(s => s.medicineName !== DEFAULT_SLIDE_MEDICINE_NAME)
+    if (!allSlides) return [];
+
+    const defaultSlide = allSlides.find(
+      (s) => s.medicineName === DEFAULT_SLIDE_MEDICINE_NAME
+    );
+    const otherSlides = allSlides
+      .filter((s) => s.medicineName !== DEFAULT_SLIDE_MEDICINE_NAME)
       .sort((a, b) => a.medicineName.localeCompare(b.medicineName));
 
-    return [...defaultSlides, ...otherSlides];
-
-  }, [slides]);
+    return defaultSlide ? [defaultSlide, ...otherSlides] : otherSlides;
+  }, [allSlides]);
 
   const handleDelete = async (slide: Slide) => {
-    if (!firestore) return;
+    if (!firestore || slide.id === 'brosilentus-hardcoded') {
+         toast({
+            variant: 'destructive',
+            title: 'Delete Not Supported',
+            description: `This slide is part of the core application data and cannot be deleted.`,
+        });
+        return;
+    };
     try {
       // Delete the document from Firestore
       await deleteDoc(doc(firestore, 'slides', slide.id));
@@ -115,7 +145,8 @@ export default function SlidesPage() {
           {!isLoading && !error && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
               {sortedSlides.map((slide) => {
-                const isDefaultSlide = slide.medicineName === DEFAULT_SLIDE_MEDICINE_NAME;
+                const isDefaultSlide =
+                  slide.medicineName === DEFAULT_SLIDE_MEDICINE_NAME;
                 return (
                   <div
                     key={slide.id}
@@ -137,9 +168,12 @@ export default function SlidesPage() {
                     </div>
 
                     {isDefaultSlide ? (
-                        <div className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary/80 text-secondary-foreground" title="This slide cannot be deleted.">
-                            <Lock className="h-3 w-3" />
-                        </div>
+                      <div
+                        className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary/80 text-secondary-foreground"
+                        title="This slide cannot be deleted."
+                      >
+                        <Lock className="h-3 w-3" />
+                      </div>
                     ) : (
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -155,14 +189,16 @@ export default function SlidesPage() {
                           <AlertDialogHeader>
                             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              This will permanently delete slide {slide.number} (
-                              {slide.medicineName}) and its image from storage. This
-                              action cannot be undone.
+                              This will permanently delete slide {slide.number}{' '}
+                              ({slide.medicineName}) and its image from storage.
+                              This action cannot be undone.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDelete(slide)}>
+                            <AlertDialogAction
+                              onClick={() => handleDelete(slide)}
+                            >
                               Delete
                             </AlertDialogAction>
                           </AlertDialogFooter>
@@ -170,7 +206,7 @@ export default function SlidesPage() {
                       </AlertDialog>
                     )}
                   </div>
-                )
+                );
               })}
             </div>
           )}
