@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, Trash2, Lock } from 'lucide-react';
+import { Loader, Trash2, Lock, UploadCloud } from 'lucide-react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -27,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { UploadSlideDialog } from './UploadSlideDialog';
 
 type Slide = {
   id: string;
@@ -60,12 +61,10 @@ export default function SlidesPage() {
   const allSlides = useMemo(() => {
     const dbSlides = slides ? [...slides] : [];
     
-    // Add the hardcoded BROSILENTUS slide if it's not already in the fetched data
-    // This is a temporary measure until it's properly seeded in the database.
     if (brosilentusSlideImage && !dbSlides.some(s => s.medicineName === BROSILENTUS_SLIDE_MEDICINE_NAME)) {
       dbSlides.push({
         id: 'brosilentus-hardcoded',
-        number: 99, // Assign a temporary unique number
+        number: 99, 
         url: brosilentusSlideImage.imageUrl,
         medicineName: BROSILENTUS_SLIDE_MEDICINE_NAME,
         storagePath: '',
@@ -88,8 +87,16 @@ export default function SlidesPage() {
     return defaultSlide ? [defaultSlide, ...otherSlides] : otherSlides;
   }, [allSlides]);
 
+  const handleSlideUploaded = () => {
+    toast({
+      title: 'Slide Uploaded!',
+      description: 'The new slide has been added to the library.',
+    });
+    forceRefetch();
+  };
+
   const handleDelete = async (slide: Slide) => {
-    if (!firestore || slide.id === 'brosilentus-hardcoded') {
+    if (!firestore || slide.id === 'brosilentus-hardcoded' || slide.medicineName === DEFAULT_SLIDE_MEDICINE_NAME) {
          toast({
             variant: 'destructive',
             title: 'Delete Not Supported',
@@ -98,9 +105,7 @@ export default function SlidesPage() {
         return;
     };
     try {
-      // Delete the document from Firestore
       await deleteDoc(doc(firestore, 'slides', slide.id));
-      // Delete the image from Storage
       if (slide.storagePath) {
         await deleteFile(slide.storagePath);
       }
@@ -126,6 +131,12 @@ export default function SlidesPage() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Slides Library
         </h1>
+        <UploadSlideDialog onSlideUploaded={handleSlideUploaded}>
+          <Button>
+            <UploadCloud className="mr-2 h-4 w-4" />
+            Upload Slide
+          </Button>
+        </UploadSlideDialog>
       </div>
       <Card>
         <CardHeader>
