@@ -22,7 +22,7 @@ export const allSlides: Slide[] = [
     { id: 'slide-13', number: 13, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006372/14_DORA-650_ankzh6.jpg', medicineName: 'DORA-650' },
     { id: 'slide-14', number: 14, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006373/15_DORACOLD_mcrp7m.jpg', medicineName: 'DORACOLD' },
     { id: 'slide-15', number: 15, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006374/16_FEROGLAD_z4ze8y.jpg', medicineName: 'FEROGLAD' },
-    { id ⚫: 'slide-16', number: 16, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006374/17-FERIGLAD_bukfxv.jpg', medicineName: 'FERIGLAD' },
+    { id: 'slide-16', number: 16, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006374/17-FERIGLAD_bukfxv.jpg', medicineName: 'FERIGLAD' },
     { id: 'slide-17', number: 17, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006374/19_GABAGLAND_zrtadk.jpg', medicineName: 'GABAGLAND' },
     { id: 'slide-18', number: 18, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006375/20_LAXSIV_y2k60x.jpg', medicineName: 'LAXSIV' },
     { id: 'slide-19', number: 19, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006375/21_MEFEKA-P-200MG_ncprdw.jpg', medicineName: 'MEFEKA-P-200MG' },
