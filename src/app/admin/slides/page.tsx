@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Lock } from 'lucide-react';
 
 type Slide = {
   id: string;
@@ -15,17 +16,50 @@ type Slide = {
   medicineName: string;
 };
 
-// Generate a static list of 36 standard slides
-const allSlides: Slide[] = Array.from({ length: 36 }, (_, i) => ({
-  id: `slide-${i + 1}`,
-  number: i + 1,
-  url: `https://picsum.photos/seed/${i + 1}/1920/1080`,
-  medicineName: `Standard`,
-}));
+// A more specific, fixed list of 36 standard slides with medicine names
+const allSlides: Slide[] = [
+  { id: 'slide-1', number: 1, url: `https://picsum.photos/seed/101/1920/1080`, medicineName: 'Brolinctus-LS' },
+  { id: 'slide-2', number: 2, url: `https://picsum.photos/seed/102/1920/1080`, medicineName: 'Brosilentus' },
+  { id: 'slide-3', number: 3, url: `https://picsum.photos/seed/103/1920/1080`, medicineName: 'Ambrox-30' },
+  { id: 'slide-4', number: 4, url: `https://picsum.photos/seed/104/1920/1080`, medicineName: 'Cefix-200' },
+  { id: 'slide-5', number: 5, url: `https://picsum.photos/seed/105/1920/1080`, medicineName: 'Pain-Go' },
+  { id: 'slide-6', number: 6, url: `https://picsum.photos/seed/106/1920/1080`, medicineName: 'Fever-Off' },
+  { id: 'slide-7', number: 7, url: `https://picsum.photos/seed/107/1920/1080`, medicineName: 'Aler-Stop' },
+  { id: 'slide-8', number: 8, url: `https://picsum.photos/seed/108/1920/1080`, medicineName: 'Gastro-Ease' },
+  { id: 'slide-9', number: 9, url: `https://picsum.photos/seed/109/1920/1080`, medicineName: 'Vita-Plus' },
+  { id: 'slide-10', number: 10, url: `https://picsum.photos/seed/110/1920/1080`, medicineName: 'Iron-Up' },
+  { id: 'slide-11', number: 11, url: `https://picsum.photos/seed/111/1920/1080`, medicineName: 'Calci-D' },
+  { id: 'slide-12', number: 12, url: `https://picsum.photos/seed/112/1920/1080`, medicineName: 'Neuro- Forte' },
+  { id: 'slide-13', number: 13, url: `https://picsum.photos/seed/113/1920/1080`, medicineName: 'Cardio-Pro' },
+  { id: 'slide-14', number: 14, url: `https://picsum.photos/seed/114/1920/1080`, medicineName: 'Diabet-Nil' },
+  { id: 'slide-15', number: 15, url: `https://picsum.photos/seed/115/1920/1080`, medicineName: 'Hepato-Care' },
+  { id: 'slide-16', number: 16, url: `https://picsum.photos/seed/116/1920/1080`, medicineName: 'Nephro-Aid' },
+  { id: 'slide-17', number: 17, url: `https://picsum.photos/seed/117/1920/1080`, medicineName: 'Derma-Heal' },
+  { id: 'slide-18', number: 18, url: `https://picsum.photos/seed/118/1920/1080`, medicineName: 'Ortho-Flex' },
+  { id: 'slide-19', number: 19, url: `https://picsum.photos/seed/119/1920/1080`, medicineName: 'Pedia-Grow' },
+  { id: 'slide-20', number: 20, url: `https://picsum.photos/seed/120/1920/1080`, medicineName: 'Gyna-Sure' },
+  { id: 'slide-21', number: 21, url: `https://picsum.photos/seed/121/1920/1080`, medicineName: 'Ocu-Clear' },
+  { id: 'slide-22', number: 22, url: `https://picsum.photos/seed/122/1920/1080`, medicineName: 'ENT-Soothe' },
+  { id: 'slide-23', number: 23, url: `https://picsum.photos/seed/123/1920/1080`, medicineName: 'Denta-Fresh' },
+  { id: 'slide-24', number: 24, url: `https://picsum.photos/seed/124/1920/1080`, medicineName: 'Psy-Calm' },
+  { id: 'slide-25', number: 25, url: `https://picsum.photos/seed/125/1920/1080`, medicineName: 'Uro-Well' },
+  { id: 'slide-26', number: 26, url: `https://picsum.photos/seed/126/1920/1080`, medicineName: 'Endo-Balance' },
+  { id: 'slide-27', number: 27, url: `https://picsum.photos/seed/127/1920/1080`, medicineName: 'Onco-Guard' },
+  { id: 'slide-28', number: 28, url: `https://picsum.photos/seed/128/1920/1080`, medicineName: 'Rheuma-Relief' },
+  { id: 'slide-29', number: 29, url: `https://picsum.photos/seed/129/1920/1080`, medicineName: 'Hemo-Boost' },
+  { id: 'slide-30', number: 30, url: `https://picsum.photos/seed/130/1920/1080`, medicineName: 'Pulmo-Clear' },
+  { id: 'slide-31', number: 31, url: `https://picsum.photos/seed/131/1920/1080`, medicineName: 'Aller-Free' },
+  { id: 'slide-32', number: 32, url: `https://picsum.photos/seed/132/1920/1080`, medicineName: 'Thyro-Reg' },
+  { id: 'slide-33', number: 33, url: `https://picsum.photos/seed/133/1920/1080`, medicineName: 'Sleep-Well' },
+  { id: 'slide-34', number: 34, url: `https://picsum.photos/seed/134/1920/1080`, medicineName: 'Focus-Max' },
+  { id: 'slide-35', number: 35, url: `https://picsum.photos/seed/135/1920/1080`, medicineName: 'Immuno-Shield' },
+  { id: 'slide-36', number: 36, url: `https://picsum.photos/seed/136/1920/1080`, medicineName: 'Probio-Gut' },
+];
+
 
 export default function SlidesPage() {
   const sortedSlides = useMemo(() => {
-    // Simple sort by number, as they are all standard
+    // Sort all slides by their number
     return allSlides.sort((a, b) => a.number - b.number);
   }, []);
 
