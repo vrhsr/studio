@@ -23,7 +23,6 @@ import { z } from 'zod';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initializeApp, getApps, App, applicationDefault } from 'firebase-admin/app';
-import { CITIES } from '@/lib/cities';
 
 // Define Zod schemas for input and output types
 const SetUserRoleInputSchema = z.object({
@@ -34,7 +33,7 @@ export type SetUserRoleInput = z.infer<typeof SetUserRoleInputSchema>;
 
 const SetUserCityInputSchema = z.object({
   uid: z.string().describe('The unique ID of the user.'),
-  city: z.enum(CITIES).describe('The city to assign to the user.'),
+  city: z.string().describe('The city to assign to the user.'),
 });
 export type SetUserCityInput = z.infer<typeof SetUserCityInputSchema>;
 
@@ -42,7 +41,7 @@ const CreateUserInputSchema = z.object({
     name: z.string(),
     email: z.string().email(),
     phone: z.string(),
-    city: z.enum(CITIES),
+    city: z.string(),
     role: z.enum(['admin', 'rep']),
 });
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;

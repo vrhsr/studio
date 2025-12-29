@@ -21,10 +21,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { CITIES } from '@/lib/cities';
 import { cn } from '@/lib/utils';
 import type { Doctor } from './page';
 import { allSlides } from '@/lib/slides';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { Loader } from 'lucide-react';
 
 interface AddDoctorDialogProps {
   defaultCity?: string;
@@ -43,6 +46,12 @@ function DoctorForm({
 }) {
   const [name, setName] = React.useState(doctor?.name || '');
   const [city, setCity] = React.useState(doctor?.city || defaultCity || '');
+  const firestore = useFirestore();
+  const citiesCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'cities') : null),
+    [firestore]
+  );
+  const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
 
   const handleSave = () => {
     if (name && city) {
@@ -80,9 +89,10 @@ function DoctorForm({
               <SelectValue placeholder="Select a city" />
             </SelectTrigger>
             <SelectContent>
-              {CITIES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
+              {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
+              {cities?.map((c) => (
+                <SelectItem key={c.id} value={c.name}>
+                  {c.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -93,7 +103,7 @@ function DoctorForm({
         <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
         </DialogClose>
-        <Button onClick={handleSave} disabled={!name || !city}>
+        <Button onClick={handleSave} disabled={!name || !city || isLoadingCities}>
           Next: Assign Slides
         </Button>
       </DialogFooter>

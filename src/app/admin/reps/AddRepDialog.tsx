@@ -22,12 +22,14 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Loader } from 'lucide-react';
-import { City, CITIES } from '@/lib/cities';
 import { useToast } from '@/hooks/use-toast';
 import { createUser } from '@/ai/flows/user-management';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection } from 'firebase/firestore';
 
 interface AddRepDialogProps {
-  defaultCity?: City;
+  defaultCity?: string;
   onRepAdded: () => void;
   triggerButton: React.ReactNode;
 }
@@ -36,11 +38,18 @@ export function AddRepDialog({ defaultCity, onRepAdded, triggerButton }: AddRepD
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
-  const [city, setCity] = React.useState<City | undefined>(defaultCity);
+  const [city, setCity] = React.useState<string | undefined>(defaultCity);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
 
   const { toast } = useToast();
+
+  const firestore = useFirestore();
+  const citiesCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'cities') : null),
+    [firestore]
+  );
+  const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,14 +140,15 @@ export function AddRepDialog({ defaultCity, onRepAdded, triggerButton }: AddRepD
           </div>
            <div>
             <Label htmlFor="rep-city">City</Label>
-            <Select value={city} onValueChange={(value) => setCity(value as City)} disabled={!!defaultCity}>
+            <Select value={city} onValueChange={(value) => setCity(value)} disabled={!!defaultCity}>
                 <SelectTrigger id="rep-city">
                     <SelectValue placeholder="Select a city" />
                 </SelectTrigger>
                 <SelectContent>
-                    {CITIES.map((c) => (
-                        <SelectItem key={c} value={c}>
-                        {c}
+                    {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
+                    {cities?.map((c) => (
+                        <SelectItem key={c.id} value={c.name}>
+                        {c.name}
                         </SelectItem>
                     ))}
                 </SelectContent>
@@ -152,7 +162,7 @@ export function AddRepDialog({ defaultCity, onRepAdded, triggerButton }: AddRepD
             </DialogClose>
             <Button
               type="submit"
-              disabled={isSubmitting || !name || !email || !phone || !city}
+              disabled={isSubmitting || !name || !email || !phone || !city || isLoadingCities}
             >
               {isSubmitting && (
                 <Loader className="mr-2 h-4 w-4 animate-spin" />

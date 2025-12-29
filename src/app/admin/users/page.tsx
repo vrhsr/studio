@@ -44,8 +44,10 @@ import { Badge } from '@/components/ui/badge';
 import { listAllUsers, setUserRole, setUserCity } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from 'lucide-react';
-import { CITIES, City } from '@/lib/cities';
 import { z } from 'zod';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 
 const RoleUserSchema = z.object({
   uid: z.string(),
@@ -62,6 +64,13 @@ export default function UsersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const citiesCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'cities') : null),
+    [firestore]
+  );
+  const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
 
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
@@ -108,7 +117,7 @@ export default function UsersPage() {
     }
   };
 
-  const handleCityChange = async (uid: string, newCity: City) => {
+  const handleCityChange = async (uid: string, newCity: string) => {
      try {
       await setUserCity({ uid, city: newCity });
       setUsers((prevUsers) =>
@@ -196,17 +205,18 @@ export default function UsersPage() {
                     <TableCell>
                        <Select
                         value={user.city || ''}
-                        onValueChange={(value: City) =>
+                        onValueChange={(value: string) =>
                           handleCityChange(user.uid, value)
                         }
-                        disabled={user.role !== 'rep'}
+                        disabled={user.role !== 'rep' || isLoadingCities}
                       >
                         <SelectTrigger className="w-40">
                           <SelectValue placeholder="Select city..." />
                         </SelectTrigger>
                         <SelectContent>
-                          {CITIES.map(city => (
-                            <SelectItem key={city} value={city}>{city}</SelectItem>
+                          {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
+                          {cities?.map(city => (
+                            <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
