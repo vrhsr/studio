@@ -52,6 +52,10 @@ export default function AdminLoginPage() {
         case 'auth/too-many-requests':
           setError('Access to this account has been temporarily disabled due to many failed login attempts. You can try again later.');
           break;
+        case 'auth/configuration-not-found':
+        case 'auth/operation-not-allowed':
+           setError('Email/Password sign-in is not enabled for this project. Please enable it in the Firebase Authentication console.');
+           break;
         default:
           setError('An unexpected error occurred. Please try again.');
           break;

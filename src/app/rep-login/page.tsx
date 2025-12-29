@@ -77,9 +77,10 @@ export default function RepLoginPage() {
           'Access to this account has been temporarily disabled due to many failed login attempts. You can try again later.'
         );
         break;
+      case 'auth/configuration-not-found':
       case 'auth/operation-not-allowed':
         setError(
-          'Sign-in method is not enabled. Please enable Email/Password and Google sign-in in your Firebase project console.'
+          'This sign-in method is not enabled. Please enable Email/Password and Google sign-in in your Firebase project console.'
         );
         break;
       case 'auth/popup-closed-by-user':
