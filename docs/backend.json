@@ -61,13 +61,16 @@
           "type": "number",
           "description": "The unique number identifying the slide."
         },
-        "type": {
+        "medicineName": {
           "type": "string",
-          "description": "The type of slide.",
-          "enum": ["welcome", "content", "thankyou"]
+          "description": "The name of the medicine featured on the slide."
+        },
+        "storagePath": {
+            "type": "string",
+            "description": "The path to the image file in Firebase Storage."
         }
       },
-      "required": ["url", "number", "type"]
+      "required": ["url", "number", "medicineName", "storagePath"]
     },
     "Doctor": {
       "title": "Doctor",

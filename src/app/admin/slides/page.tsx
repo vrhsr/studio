@@ -1,45 +1,172 @@
 'use client';
 
-import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import React, { useMemo } from 'react';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { PlusCircle, Loader, Trash2 } from 'lucide-react';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection, doc, deleteDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { useMemoFirebase } from '@/firebase/provider';
+import UploadSlideDialog from './UploadSlideDialog';
+import { deleteFile } from '@/firebase/storage';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
-const allSlides = Array.from({ length: 36 }, (_, i) => ({
-  id: `slide-${i + 1}`,
-  number: i + 1,
-  url: `https://placehold.co/1920x1080/000000/FFF?text=Slide+${i + 1}`,
-}));
+type Slide = {
+  id: string;
+  number: number;
+  url: string;
+  medicineName: string;
+  storagePath: string;
+};
 
 export default function SlidesPage() {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const slidesCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'slides') : null),
+    [firestore]
+  );
+
+  const {
+    data: slides,
+    isLoading,
+    error,
+  } = useCollection<Omit<Slide, 'id'>>(slidesCollection);
+
+  const sortedSlides = useMemo(() => {
+    return slides ? [...slides].sort((a, b) => a.number - b.number) : [];
+  }, [slides]);
+
+  const onSlideUploaded = () => {
+    // The useCollection hook will automatically update the list
+    toast({
+      title: 'Slide Uploaded',
+      description: 'The new slide has been added to the library.',
+    });
+  };
+
+  const handleDelete = async (slide: Slide) => {
+    if (!firestore) return;
+    try {
+      // Delete the document from Firestore
+      await deleteDoc(doc(firestore, 'slides', slide.id));
+      // Delete the image from Storage
+      if (slide.storagePath) {
+        await deleteFile(slide.storagePath);
+      }
+      toast({
+        title: 'Slide Deleted',
+        description: `Slide ${slide.number} has been removed.`,
+      });
+    } catch (e: any) {
+      console.error(e);
+      toast({
+        variant: 'destructive',
+        title: 'Error Deleting Slide',
+        description:
+          e.message || 'There was a problem deleting the slide.',
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Slides Library
         </h1>
-        <p className="text-muted-foreground">
-          Master slide templates for presentations.
-        </p>
+        <UploadSlideDialog onSlideUploaded={onSlideUploaded}>
+          <Button>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Upload Slide
+          </Button>
+        </UploadSlideDialog>
       </div>
       <Card>
+        <CardHeader>
+          <CardTitle>Master Slide Templates</CardTitle>
+        </CardHeader>
         <CardContent className="p-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {allSlides.map((slide) => (
-              <div
-                key={slide.id}
-                className="group relative aspect-[16/9] w-full overflow-hidden rounded-lg border bg-card text-center transition-all hover:border-primary/50 hover:shadow-md"
-              >
-                <img
-                  src={slide.url}
-                  alt={`Slide ${slide.number}`}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                <div className="absolute bottom-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-sm font-bold text-foreground">
-                  {slide.number}
+          {isLoading && (
+            <div className="flex justify-center items-center py-10">
+              <Loader className="h-8 w-8 animate-spin" />
+            </div>
+          )}
+          {error && (
+            <p className="text-center text-destructive">
+              Error loading slides. You may not have permission to view them.
+            </p>
+          )}
+          {!isLoading && !error && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {sortedSlides.map((slide) => (
+                <div
+                  key={slide.id}
+                  className="group relative aspect-[16/9] w-full overflow-hidden rounded-lg border bg-card text-center transition-all hover:border-primary/50 hover:shadow-md"
+                >
+                  <img
+                    src={slide.url}
+                    alt={`Slide ${slide.number}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+
+                  <div className="absolute bottom-2 left-2 text-left text-white">
+                    <p className="text-sm font-bold">{slide.medicineName}</p>
+                  </div>
+
+                  <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-sm font-bold text-foreground">
+                    {slide.number}
+                  </div>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        className="absolute top-2 left-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will permanently delete slide {slide.number} (
+                          {slide.medicineName}) and its image from storage. This
+                          action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleDelete(slide)}>
+                          Delete
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
