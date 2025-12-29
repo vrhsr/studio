@@ -160,13 +160,27 @@ export default function UsersPage() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline">Permission Denied</CardTitle>
+                <CardTitle className="font-headline">DEBUG: Bootstrap Status</CardTitle>
                 <CardDescription>
-                You do not have permission to view this page. Only admins can manage users and roles.
+                  This is a temporary debug screen. Your current user details are below. 
+                  The `currentUserRole` must be 'admin' to proceed.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="text-center">
-                <p>Contact an administrator if you believe you should have access.</p>
+            <CardContent className="space-y-4 text-sm">
+                <div>
+                  <h3 className="font-bold">Current User UID:</h3>
+                  <pre className="mt-1 rounded-md bg-muted p-2 font-mono text-xs">{currentUser?.uid || 'Not available'}</pre>
+                </div>
+                 <div>
+                  <h3 className="font-bold">Current User Role (from token claim):</h3>
+                  <pre className="mt-1 rounded-md bg-muted p-2 font-mono text-xs">{currentUserRole || 'null'}</pre>
+                </div>
+                 <div>
+                  <h3 className="font-bold">Instructions:</h3>
+                  <p>
+                    If the role is not 'admin', the bootstrap process failed. The most likely causes are a malformed `FIREBASE_SERVICE_ACCOUNT` in your `.env.local` file or failure to restart the server after setting it. Please verify the environment variable and restart the server, then log out and log back in.
+                  </p>
+                </div>
             </CardContent>
         </Card>
     )
