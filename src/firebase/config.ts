@@ -1,9 +1,9 @@
 export const firebaseConfig = {
-  apiKey: "AIzaSyDm2SBhezV6MDETH4WLQpkfl5AUiJwD1GE",
-  authDomain: "studio-6785763299-c920b.firebaseapp.com",
-  projectId: "studio-6785763299-c920b",
-  storageBucket: "studio-6785763299-c920b.appspot.com",
-  messagingSenderId: "731200978852",
-  appId: "1:731200978852:web:546abc431ca07410a7cb31",
-  measurementId: ""
+  apiKey: "AIzaSyAb5TzGlUssGv-TSvOx97aLVCUm6ss2X3U",
+  authDomain: "spica-sg-b0ec9.firebaseapp.com",
+  projectId: "spica-sg-b0ec9",
+  storageBucket: "spica-sg-b0ec9.appspot.com",
+  messagingSenderId: "173770617740",
+  appId: "1:173770617740:web:dc58ab36222bbe6a8c1ca9",
+  measurementId: "G-BQQP5Y06WC"
 };
