@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -43,7 +44,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
-import { Loader, PlusCircle, Users, ShieldQuestion } from 'lucide-react';
+import { Loader, Users, ShieldQuestion } from 'lucide-react';
 import { z } from 'zod';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection } from 'firebase/firestore';
@@ -76,12 +77,6 @@ export default function UsersPage() {
   const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
 
   const fetchUsers = useCallback(async () => {
-    // Only admins can fetch users.
-    if (currentUserRole !== 'admin') {
-        setIsLoading(false);
-        // Don't show an error, just an empty state.
-        return;
-    }
     setIsLoading(true);
     setError(null);
     try {
@@ -98,15 +93,16 @@ export default function UsersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [toast, currentUserRole]);
+  }, [toast]);
 
   useEffect(() => {
-    // Fetch users if the current user is an admin.
+    // Fetch users ONLY if the current user is already an admin.
+    // This prevents a permission error for new users who need to bootstrap their admin role.
     if (currentUserRole === 'admin') {
       fetchUsers();
     } else {
       // If the user is not an admin, we don't try to fetch the list.
-      // We show them the bootstrap button if they are the designated first admin.
+      // We just stop the loading indicator so the page can render the bootstrap button.
       setIsLoading(false);
     }
   }, [fetchUsers, currentUserRole]);
