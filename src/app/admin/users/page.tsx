@@ -1,8 +1,6 @@
-// This is a new file
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Card,
   CardContent,
@@ -26,10 +24,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, type RoleUser } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity, type RoleUser } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from 'lucide-react';
-import { CITIES } from '@/lib/cities';
+import { CITIES, City } from '@/lib/cities';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<RoleUser[]>([]);
@@ -37,7 +35,7 @@ export default function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
@@ -54,11 +52,11 @@ export default function UsersPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
@@ -70,7 +68,7 @@ export default function UsersPage() {
       );
       toast({
         title: 'Role Updated',
-        description: `User role has been successfully changed to ${newRole}.`,
+        description: `User role has been successfully changed to ${newRole}. The user must log out and log back in for the change to take full effect.`,
       });
     } catch (e: any) {
       console.error('Failed to update role:', e);
@@ -82,15 +80,27 @@ export default function UsersPage() {
     }
   };
 
-  const handleCityChange = async (uid: string, newCity: string) => {
-    // This function is a placeholder. You would need another Genkit flow
-    // to update the user's city in Firestore.
-    console.log(`City change requested for ${uid} to ${newCity}`);
-    toast({
-        title: 'City Update (Not Implemented)',
-        description: 'Changing a user city requires updating their Firestore document, which is not yet implemented.',
-    })
-  }
+  const handleCityChange = async (uid: string, newCity: City) => {
+     try {
+      await setUserCity({ uid, city: newCity });
+      setUsers((prevUsers) =>
+        prevUsers.map((user) =>
+          user.uid === uid ? { ...user, city: newCity } : user
+        )
+      );
+      toast({
+        title: 'City Updated',
+        description: `User's city has been successfully changed to ${newCity}. The user must log out and log back in for the change to take full effect.`,
+      });
+    } catch (e: any) {
+      console.error('Failed to update city:', e);
+      toast({
+        variant: 'destructive',
+        title: 'Failed to update city',
+        description: e.message || 'An unknown error occurred.',
+      });
+    }
+  };
 
   const getRoleBadge = (role?: 'admin' | 'rep') => {
     if (role === 'admin') {
@@ -111,7 +121,7 @@ export default function UsersPage() {
         <CardHeader>
           <CardTitle className="font-headline">All Users</CardTitle>
           <CardDescription>
-            Assign roles to users. Roles are enforced by Firestore security rules. A user must log out and log back in for role changes to take effect.
+            Assign roles and cities to users. These are enforced by Firestore security rules. A user must log out and log back in for changes to take effect.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -126,8 +136,8 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Display Name</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead>User ID (UID)</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>City</TableHead>
                 </TableRow>
@@ -135,8 +145,8 @@ export default function UsersPage() {
               <TableBody>
                 {users.map((user) => (
                   <TableRow key={user.uid}>
-                    <TableCell className="font-medium">{user.email || 'N/A'}</TableCell>
-                    <TableCell className="font-mono text-xs">{user.uid}</TableCell>
+                    <TableCell className="font-medium">{user.displayName || 'N/A'}</TableCell>
+                    <TableCell>{user.email || 'N/A (Phone user)'}</TableCell>
                     <TableCell>
                       <Select
                         value={user.role || ''}
@@ -158,9 +168,10 @@ export default function UsersPage() {
                     <TableCell>
                        <Select
                         value={user.city || ''}
-                        onValueChange={(value: string) =>
+                        onValueChange={(value: City) =>
                           handleCityChange(user.uid, value)
                         }
+                        disabled={user.role !== 'rep'}
                       >
                         <SelectTrigger className="w-40">
                           <SelectValue placeholder="Select city..." />

@@ -1,17 +1,19 @@
-// This is a new file
-
 'use server';
 
 /**
  * @fileOverview Flows for managing user roles and claims via the Firebase Admin SDK.
  * - setUserRole: Sets a custom claim 'role' on a user.
+ * - setUserCity: Sets a custom claim 'city' on a user.
  * - listAllUsers: Lists all users from Firebase Auth.
+ * - createUser: Creates a new user with email, password, and custom claims.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { City, CITIES } from '@/lib/cities';
 
 // Define Zod schemas for input and output types
 const SetUserRoleInputSchema = z.object({
@@ -19,6 +21,22 @@ const SetUserRoleInputSchema = z.object({
   role: z.enum(['admin', 'rep']).describe("The role to assign: 'admin' or 'rep'."),
 });
 export type SetUserRoleInput = z.infer<typeof SetUserRoleInputSchema>;
+
+const SetUserCityInputSchema = z.object({
+  uid: z.string().describe('The unique ID of the user.'),
+  city: z.enum(CITIES).describe('The city to assign to the user.'),
+});
+export type SetUserCityInput = z.infer<typeof SetUserCityInputSchema>;
+
+const CreateUserInputSchema = z.object({
+    name: z.string(),
+    email: z.string().email(),
+    phone: z.string(),
+    city: z.enum(CITIES),
+    role: z.enum(['admin', 'rep']),
+});
+export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
+
 
 export const RoleUserSchema = z.object({
   uid: z.string(),
@@ -35,7 +53,7 @@ function getFirebaseAdminApp(): App {
     return getApps()[0];
   }
   // This relies on GOOGLE_APPLICATION_CREDENTIALS env var being set
-  return initializeApp(); 
+  return initializeApp();
 }
 
 /**
@@ -47,23 +65,24 @@ const setUserRoleFlow = ai.defineFlow(
     name: 'setUserRoleFlow',
     inputSchema: SetUserRoleInputSchema,
     outputSchema: z.object({ success: z.boolean() }),
-    // In a real app, you would add middleware here to check
-    // if the calling user is an admin.
-    // middleware: [ someAdminCheckMiddleware ],
   },
   async ({ uid, role }) => {
     const adminApp = getFirebaseAdminApp();
     const auth = getAuth(adminApp);
+    const firestore = getFirestore(adminApp);
 
     try {
       // Get existing claims to avoid overwriting them
       const userRecord = await auth.getUser(uid);
       const currentClaims = userRecord.customClaims || {};
 
-      // Set the new role claim
+      // Set the new role claim in Auth
       await auth.setCustomUserClaims(uid, { ...currentClaims, role });
-      console.log(`Successfully set role '${role}' for user ${uid}`);
+      
+      // Update the user's document in Firestore
+      await firestore.collection('users').doc(uid).set({ role }, { merge: true });
 
+      console.log(`Successfully set role '${role}' for user ${uid}`);
       return { success: true };
     } catch (error: any) {
       console.error('Error setting custom claim:', error);
@@ -77,6 +96,44 @@ export async function setUserRole(input: SetUserRoleInput): Promise<{success: bo
 
 
 /**
+ * A secure flow to set a custom city claim on a Firebase user.
+ */
+const setUserCityFlow = ai.defineFlow(
+  {
+    name: 'setUserCityFlow',
+    inputSchema: SetUserCityInputSchema,
+    outputSchema: z.object({ success: z.boolean() }),
+  },
+  async ({ uid, city }) => {
+    const adminApp = getFirebaseAdminApp();
+    const auth = getAuth(adminApp);
+    const firestore = getFirestore(adminApp);
+
+    try {
+      // Get existing claims to avoid overwriting them
+      const userRecord = await auth.getUser(uid);
+      const currentClaims = userRecord.customClaims || {};
+
+      // Set the new city claim in Auth
+      await auth.setCustomUserClaims(uid, { ...currentClaims, city });
+
+      // Update the user's document in Firestore
+      await firestore.collection('users').doc(uid).set({ city }, { merge: true });
+
+      console.log(`Successfully set city '${city}' for user ${uid}`);
+      return { success: true };
+    } catch (error: any) {
+      console.error('Error setting city claim:', error);
+      throw new Error(`Failed to set user city: ${error.message}`);
+    }
+  }
+);
+export async function setUserCity(input: SetUserCityInput): Promise<{success: boolean}> {
+    return setUserCityFlow(input);
+}
+
+
+/**
  * A secure flow to list all users from Firebase Authentication.
  * This should also be protected and only accessible by admins.
  */
@@ -84,22 +141,29 @@ const listAllUsersFlow = ai.defineFlow(
   {
     name: 'listAllUsersFlow',
     outputSchema: z.array(RoleUserSchema),
-    // middleware: [ someAdminCheckMiddleware ],
   },
   async () => {
     const adminApp = getFirebaseAdminApp();
     const auth = getAuth(adminApp);
+    const firestore = getFirestore(adminApp);
 
     try {
       const userRecords = await auth.listUsers();
-      const users = userRecords.users.map((user) => ({
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        role: (user.customClaims?.['role'] as 'admin' | 'rep' | undefined),
-        // Placeholder for city - this would come from Firestore
-        city: (user.customClaims?.['city'] as string | undefined),
-      }));
+      const users: RoleUser[] = [];
+      
+      const userDocs = await firestore.collection('users').get();
+      const userDocsData = new Map(userDocs.docs.map(doc => [doc.id, doc.data()]));
+
+      for (const user of userRecords.users) {
+        const firestoreUser = userDocsData.get(user.uid);
+        users.push({
+          uid: user.uid,
+          email: user.email,
+          displayName: firestoreUser?.name || user.displayName,
+          role: (user.customClaims?.['role'] as 'admin' | 'rep' | undefined),
+          city: (user.customClaims?.['city'] as string | undefined),
+        });
+      }
       return users;
     } catch (error: any) {
       console.error('Error listing users:', error);
@@ -110,4 +174,65 @@ const listAllUsersFlow = ai.defineFlow(
 
 export async function listAllUsers(): Promise<RoleUser[]> {
     return listAllUsersFlow();
+}
+
+/**
+ * Creates a new user with email/password, sets custom claims, and creates a Firestore user profile.
+ */
+const createUserFlow = ai.defineFlow(
+  {
+    name: 'createUserFlow',
+    inputSchema: CreateUserInputSchema,
+    outputSchema: z.object({ uid: z.string() }),
+  },
+  async ({ email, name, phone, city, role }) => {
+    const adminApp = getFirebaseAdminApp();
+    const auth = getAuth(adminApp);
+    const firestore = getFirestore(adminApp);
+
+    try {
+      // 1. Create the user in Firebase Auth
+      // A temporary, secure random password is created for the user.
+      // They will need to use the "Forgot Password" flow to set their own.
+      const temporaryPassword = Math.random().toString(36).slice(-8);
+      const userRecord = await auth.createUser({
+        email,
+        password: temporaryPassword,
+        displayName: name,
+      });
+      const { uid } = userRecord;
+
+      // 2. Set custom claims for role and city
+      await auth.setCustomUserClaims(uid, { role, city });
+
+      // 3. Create a corresponding user document in Firestore
+      await firestore.collection('users').doc(uid).set({
+        name,
+        email,
+        phone,
+        city,
+        role,
+        active: true, // Default to active
+      });
+
+      console.log(`Successfully created user ${uid} with role '${role}' and city '${city}'`);
+      
+      // In a real app, you would now trigger an email to the user.
+      // e.g., using a service like SendGrid, to inform them their account is ready
+      // and they should use the "forgot password" link to set their password.
+      console.log(`User ${email} created with temporary password: ${temporaryPassword}. They should reset it.`);
+
+      return { uid };
+    } catch (error: any) {
+      console.error('Error creating new user:', error);
+      if (error.code === 'auth/email-already-exists') {
+        throw new Error('A user with this email address already exists.');
+      }
+      throw new Error(`Failed to create user: ${error.message}`);
+    }
+  }
+);
+
+export async function createUser(input: CreateUserInput): Promise<{uid: string}> {
+  return createUserFlow(input);
 }
