@@ -2,12 +2,38 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { LogOut, Stethoscope } from 'lucide-react';
+import { LogOut, Stethoscope, Loader } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useUser, useAuth } from '@/firebase';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export default function RepLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const auth = useAuth();
+  const { user, role, isUserLoading } = useUser();
   const repAvatar = PlaceHolderImages.find((img) => img.id === 'rep-avatar');
+  
+  useEffect(() => {
+    if (!isUserLoading && (!user || role !== 'rep')) {
+      router.push('/rep-login');
+    }
+  }, [user, role, isUserLoading, router]);
+
+  if (isUserLoading || !user || role !== 'rep') {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const handleLogout = () => {
+    auth.signOut();
+    router.push('/');
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
@@ -19,7 +45,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="text-sm font-semibold">Rahul Kumar</p>
+            <p className="text-sm font-semibold">{user.displayName || 'Rep User'}</p>
             <p className="text-xs text-muted-foreground">City: Hosur</p>
           </div>
           <Avatar>
@@ -27,12 +53,10 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
               src={repAvatar?.imageUrl}
               data-ai-hint={repAvatar?.imageHint}
             />
-            <AvatarFallback>RK</AvatarFallback>
+            <AvatarFallback>{user.displayName?.substring(0,2) || 'RP'}</AvatarFallback>
           </Avatar>
-          <Button variant="ghost" size="icon" asChild>
-            <Link href="/">
-              <LogOut className="h-5 w-5" />
-            </Link>
+          <Button variant="ghost" size="icon" onClick={handleLogout}>
+            <LogOut className="h-5 w-5" />
           </Button>
         </div>
       </header>

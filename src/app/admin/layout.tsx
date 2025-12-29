@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   SidebarProvider,
   Sidebar,
@@ -23,10 +23,13 @@ import {
   Stethoscope,
   Building,
   GalleryThumbnails,
+  Loader,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useUser, useAuth } from '@/firebase';
+import { useEffect } from 'react';
 
 const navItems = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -39,7 +42,29 @@ const navItems = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const auth = useAuth();
+  const { user, role, isUserLoading } = useUser();
   const adminAvatar = PlaceHolderImages.find((img) => img.id === 'admin-avatar');
+
+  useEffect(() => {
+    if (!isUserLoading && (!user || role !== 'admin')) {
+      router.push('/admin-login');
+    }
+  }, [user, role, isUserLoading, router]);
+
+  if (isUserLoading || !user || role !== 'admin') {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
+  
+  const handleLogout = () => {
+    auth.signOut();
+    router.push('/');
+  };
 
   return (
     <SidebarProvider>
@@ -76,15 +101,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <AvatarFallback>AD</AvatarFallback>
             </Avatar>
             <div className="flex flex-col">
-              <span className="text-sm font-semibold">Admin User</span>
+              <span className="text-sm font-semibold">{user.displayName || 'Admin User'}</span>
               <span className="text-xs text-muted-foreground">
-                admin@spicasg.com
+                {user.email}
               </span>
             </div>
-            <Button variant="ghost" size="icon" className="ml-auto" asChild>
-              <Link href="/">
-                <LogOut />
-              </Link>
+            <Button variant="ghost" size="icon" className="ml-auto" onClick={handleLogout}>
+              <LogOut />
             </Button>
           </div>
         </SidebarFooter>
