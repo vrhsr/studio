@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -10,7 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { HeartPulse, Users, Loader, PlusCircle } from 'lucide-react';
+import { HeartPulse, Users, Loader, PlusCircle, Building } from 'lucide-react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import {
   collection,
@@ -39,7 +40,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 
 type City = { id: string; name: string };
 type Doctor = { id: string; city: string };
-type Rep = { id: string; city: string; role: string };
+type Rep = { id:string; city: string; role: string };
 
 function AddCityDialog({
   citiesCollection,
@@ -53,7 +54,23 @@ function AddCityDialog({
   const handleAddCity = async () => {
     if (!cityName.trim() || !citiesCollection) return;
     try {
-      await addDoc(citiesCollection, { name: cityName.trim() });
+      addDoc(citiesCollection, { name: cityName.trim() }).catch(error => {
+        console.error('Error adding city: ', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error Adding City',
+          description: 'Could not add the city. Check console for details.',
+        });
+        if (error.message?.includes('permission-denied') || error.message?.includes('insufficient permissions')) {
+          const contextualError = new FirestorePermissionError({
+            operation: 'create',
+            path: citiesCollection.path,
+            requestResourceData: { name: cityName.trim() },
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        }
+      });
+
       toast({
         title: 'City Added',
         description: `Successfully added "${cityName.trim()}" to the list of cities.`,
@@ -61,20 +78,7 @@ function AddCityDialog({
       setCityName('');
       setIsOpen(false);
     } catch (error) {
-      console.error('Error adding city: ', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Could not add the city. Please try again.',
-      });
-       if (error instanceof Error && error.message.includes('permission-denied')) {
-        const contextualError = new FirestorePermissionError({
-          operation: 'create',
-          path: citiesCollection.path,
-          requestResourceData: { name: cityName.trim() },
-        });
-        errorEmitter.emit('permission-error', contextualError);
-      }
+       console.error('Unexpected error in handleAddCity: ', error);
     }
   };
 
@@ -137,7 +141,7 @@ export default function CitiesPage() {
   );
 
   // Fetch data from collections
-  const { data: cities, isLoading: isLoadingCities } = useCollection<
+  const { data: cities, isLoading: isLoadingCities, error: citiesError } = useCollection<
     Omit<City, 'id'>
   >(citiesCollection);
   const { data: doctors, isLoading: isLoadingDoctors } =
@@ -166,8 +170,19 @@ export default function CitiesPage() {
     return (
       <div className="flex h-64 items-center justify-center">
         <Loader className="h-12 w-12 animate-spin text-primary" />
+        <p className="ml-4 text-muted-foreground">Loading cities...</p>
       </div>
     );
+  }
+  
+  if (citiesError) {
+      // Error is already thrown by the useCollection hook, but we can show a UI message too.
+      return (
+        <div className="flex h-64 items-center justify-center text-center text-destructive">
+            There was an error fetching the cities. <br />
+            This is likely a Firestore security rule issue. Please check the console for details.
+        </div>
+      )
   }
 
   return (
@@ -178,40 +193,60 @@ export default function CitiesPage() {
         </h1>
         <AddCityDialog citiesCollection={citiesCollection} />
       </div>
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-2">
-        {cityData.map((city) => (
-          <Card key={city.id}>
-            <CardHeader>
-              <CardTitle className="font-headline text-2xl">
-                {city.name}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-4">
-              <div className="flex items-center gap-3 rounded-lg border p-4">
-                <HeartPulse className="h-8 w-8 text-primary" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Doctors</p>
-                  <p className="text-2xl font-bold">{city.doctors}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-lg border p-4">
-                <Users className="h-8 w-8 text-primary" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Reps</p>
-                  <p className="text-2xl font-bold">{city.reps}</p>
-                </div>
-              </div>
-            </CardContent>
-            <CardFooter className="flex gap-2">
-              <Button asChild>
-                <Link href={`/admin/doctors?city=${city.name}`}>
-                  Manage Doctors
-                </Link>
-              </Button>
-            </CardFooter>
+
+      {cityData.length === 0 ? (
+          <Card className="text-center">
+              <CardHeader>
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary">
+                    <Building className="h-6 w-6 text-muted-foreground"/>
+                  </div>
+              </CardHeader>
+              <CardContent>
+                  <h3 className="text-xl font-semibold">No Cities Found</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                      Your `/cities` collection in Firestore appears to be empty.
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                      Click the "Add City" button to add your first city.
+                  </p>
+              </CardContent>
           </Card>
-        ))}
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-2">
+            {cityData.map((city) => (
+            <Card key={city.id}>
+                <CardHeader>
+                <CardTitle className="font-headline text-2xl">
+                    {city.name}
+                </CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4">
+                <div className="flex items-center gap-3 rounded-lg border p-4">
+                    <HeartPulse className="h-8 w-8 text-primary" />
+                    <div>
+                    <p className="text-sm text-muted-foreground">Doctors</p>
+                    <p className="text-2xl font-bold">{city.doctors}</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-lg border p-4">
+                    <Users className="h-8 w-8 text-primary" />
+                    <div>
+                    <p className="text-sm text-muted-foreground">Reps</p>
+                    <p className="text-2xl font-bold">{city.reps}</p>
+                    </div>
+                </div>
+                </CardContent>
+                <CardFooter className="flex gap-2">
+                <Button asChild>
+                    <Link href={`/admin/doctors?city=${city.name}`}>
+                    Manage Doctors
+                    </Link>
+                </Button>
+                </CardFooter>
+            </Card>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
