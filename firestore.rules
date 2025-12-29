@@ -54,8 +54,8 @@ service cloud.firestore {
       // Admins can read any doctor.
       // Reps can only read doctors that are in their assigned city.
       allow get: if isAdmin() || isRepInCity(resource.data.city);
-      // Allow listing for admins (to count all doctors) and reps (to see their city's doctors).
-      allow list: if isAdmin() || isRep();
+      // Allow listing for any authenticated user.
+      allow list: if request.auth != null;
       // Only admins can create, update, or delete doctors.
       allow write: if isAdmin();
     }
