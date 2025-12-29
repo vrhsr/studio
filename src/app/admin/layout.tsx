@@ -35,7 +35,6 @@ import { useEffect } from 'react';
 const navItems = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/admin/users', icon: ShieldCheck, label: 'Users & Roles' },
-  { href: '/admin/reps', icon: Users, label: 'Representatives' },
   { href: '/admin/doctors', icon: HeartPulse, label: 'Doctors' },
   { href: '/admin/slides', icon: GalleryThumbnails, label: 'Slides Library' },
   { href: '/admin/presentations', icon: Presentation, label: 'Presentations' },

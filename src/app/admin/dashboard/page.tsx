@@ -204,7 +204,7 @@ export default function AdminDashboardPage() {
                       <div className="mb-2 flex items-center justify-between">
                          <h4 className="font-medium">{city.city} <span className="text-sm text-muted-foreground">({city.total} doctors)</span></h4>
                          <Button variant="ghost" size="sm" asChild>
-                            <Link href="/admin/doctors">View <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                            <Link href={`/admin/doctors?city=${city.city}`}>View <ArrowRight className="ml-2 h-4 w-4" /></Link>
                          </Button>
                       </div>
                       <div className="flex space-x-2">
