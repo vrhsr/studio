@@ -33,6 +33,7 @@ import {
 import Link from 'next/link';
 import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
 import React from 'react';
+import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
 
 // Mock Data based on the provided requirements
 const stats = [
@@ -130,6 +131,11 @@ export default function AdminDashboardPage() {
     console.log("A new representative has been added from the dashboard.");
   };
 
+  const handleDoctorAdded = () => {
+    // Here you would typically re-fetch data or update state
+    console.log("A new doctor has been added from the dashboard.");
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -137,11 +143,9 @@ export default function AdminDashboardPage() {
           Dashboard
         </h1>
         <div className="flex gap-2">
-            <Button variant="outline" asChild>
-              <Link href="/admin/doctors">
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Doctor
-              </Link>
-            </Button>
+            <AddDoctorDialog onDoctorAdded={handleDoctorAdded} triggerButton={
+              <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
+            } />
             <AddRepDialog onRepAdded={handleRepAdded} triggerButton={
               <Button><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
             } />

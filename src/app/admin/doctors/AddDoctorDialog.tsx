@@ -1,0 +1,224 @@
+'use client';
+
+import React from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { CITIES } from '@/lib/cities';
+import { cn } from '@/lib/utils';
+import type { Doctor } from './page';
+
+interface AddDoctorDialogProps {
+  defaultCity?: string;
+  onDoctorAdded: (doctor: Omit<Doctor, 'id' | 'status'>) => void;
+  triggerButton: React.ReactNode;
+}
+
+const allSlides = Array.from({ length: 36 }, (_, i) => ({
+  id: `slide-${i + 1}`,
+  number: i + 1,
+  url: `https://placehold.co/1920x1080/000000/FFF?text=Slide+${i + 1}`,
+}));
+
+function DoctorForm({
+  doctor,
+  onSave,
+  defaultCity,
+}: {
+  doctor?: Partial<Doctor>;
+  onSave: (details: { name: string; city: string }) => void;
+  defaultCity?: string;
+}) {
+  const [name, setName] = React.useState(doctor?.name || '');
+  const [city, setCity] = React.useState(doctor?.city || defaultCity || '');
+
+  const handleSave = () => {
+    if (name && city) {
+      onSave({ name, city });
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Add New Doctor</DialogTitle>
+        <DialogDescription>
+          Enter the doctor's details below to get started.{' '}
+          {defaultCity && `They will be added to ${defaultCity}.`}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4">
+        <div>
+          <Label htmlFor="doctor-name">Doctor Name</Label>
+          <Input
+            id="doctor-name"
+            placeholder="e.g., Dr. John Doe"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor="city">City</Label>
+          <Select
+            value={city}
+            onValueChange={setCity}
+            disabled={!!defaultCity}
+          >
+            <SelectTrigger id="city">
+              <SelectValue placeholder="Select a city" />
+            </SelectTrigger>
+            <SelectContent>
+              {CITIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+        </DialogClose>
+        <Button onClick={handleSave} disabled={!name || !city}>
+          Next: Assign Slides
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+export function EditSlidesForm({
+  doctor,
+  onSave,
+}: {
+  doctor: Partial<Doctor>;
+  onSave: (slides: number[]) => void;
+}) {
+  const [selectedSlides, setSelectedSlides] = React.useState(
+    doctor.slides || []
+  );
+
+  const toggleSlide = (slideNumber: number) => {
+    setSelectedSlides((prev) =>
+      prev.includes(slideNumber)
+        ? prev.filter((s) => s !== slideNumber)
+        : [...prev, slideNumber]
+    );
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Assign Slides for {doctor.name}</DialogTitle>
+        <DialogDescription>
+          Select the slides to include in the presentation. This will create the
+          initial presentation.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1 border rounded-md">
+        {allSlides.map((slide) => (
+          <div key={slide.id} className="relative aspect-video">
+            <img
+              src={slide.url}
+              alt={`Slide ${slide.number}`}
+              className={cn(
+                'w-full h-full object-cover rounded-md cursor-pointer transition-all',
+                selectedSlides.includes(slide.number)
+                  ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
+                  : 'opacity-60 hover:opacity-100'
+              )}
+              onClick={() => toggleSlide(slide.number)}
+            />
+            <div className="absolute top-1 right-1 bg-background/70 text-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
+              {slide.number}
+            </div>
+          </div>
+        ))}
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button variant="outline">Cancel</Button>
+        </DialogClose>
+        <Button
+          onClick={() => onSave(selectedSlides)}
+          disabled={selectedSlides.length === 0}
+        >
+          Save and Create Presentation
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+export function AddDoctorDialog({
+  defaultCity,
+  onDoctorAdded,
+  triggerButton,
+}: AddDoctorDialogProps) {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [step, setStep] = React.useState<'form' | 'slides'>('form');
+  const [newDoctorDetails, setNewDoctorDetails] = React.useState<Partial<Doctor> | null>(null);
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      // Reset state when dialog closes
+      setStep('form');
+      setNewDoctorDetails(null);
+    }
+    setIsOpen(open);
+  };
+
+  const handleDoctorFormSave = (details: { name: string; city: string }) => {
+    setNewDoctorDetails(details);
+    setStep('slides');
+  };
+
+  const handleNewDoctorSlidesSave = (slides: number[]) => {
+    if (newDoctorDetails) {
+      onDoctorAdded({
+        name: newDoctorDetails.name!,
+        city: newDoctorDetails.city!,
+        slides,
+      });
+    }
+    handleOpenChange(false); // Close dialog
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{triggerButton}</DialogTrigger>
+      <DialogContent className="max-w-2xl">
+        {step === 'form' ? (
+          <DoctorForm
+            onSave={handleDoctorFormSave}
+            defaultCity={defaultCity}
+          />
+        ) : (
+          <EditSlidesForm
+            doctor={newDoctorDetails!}
+            onSave={handleNewDoctorSlidesSave}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
