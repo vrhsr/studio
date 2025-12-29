@@ -86,6 +86,9 @@ const setUserRoleFlow = ai.defineFlow(
       return { success: true };
     } catch (error: any) {
       console.error('Error setting custom claim:', error);
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+          throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
+      }
       throw new Error(`Failed to set user role: ${error.message}`);
     }
   }
@@ -124,6 +127,9 @@ const setUserCityFlow = ai.defineFlow(
       return { success: true };
     } catch (error: any) {
       console.error('Error setting city claim:', error);
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+          throw new Error('Failed to set city: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
+      }
       throw new Error(`Failed to set user city: ${error.message}`);
     }
   }
