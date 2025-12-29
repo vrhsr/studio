@@ -34,11 +34,19 @@ import Link from 'next/link';
 import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
 import React from 'react';
 import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+} from '@/components/ui/chart';
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 // Mock Data based on the provided requirements
 const stats = [
   {
-    title: 'Total Representatives',
+    title: 'Total Reps',
     value: '48',
     icon: Users,
   },
@@ -59,7 +67,7 @@ const stats = [
     variant: 'destructive',
   },
   {
-    title: 'Cities Active',
+    title: 'Active Cities',
     value: '4',
     icon: Building,
   },
@@ -97,33 +105,44 @@ const recentActivity = [
 const doctorStatusByCity = [
     {
         city: 'HOSUR',
-        total: 12,
-        updated: 10,
-        review: 2,
+        updated: 12,
+        pending: 2,
         error: 0
     },
     {
         city: 'DHARMAPURI',
-        total: 8,
         updated: 7,
-        review: 0,
+        pending: 0,
         error: 1
     },
     {
         city: 'SALEM',
-        total: 15,
         updated: 15,
-        review: 0,
+        pending: 0,
         error: 0
     },
     {
         city: 'KALLAKURICHI',
-        total: 9,
         updated: 6,
-        review: 3,
+        pending: 3,
         error: 0
     },
 ]
+
+const chartConfig = {
+  updated: {
+    label: 'Updated',
+    color: 'hsl(var(--primary))',
+  },
+  pending: {
+    label: 'Pending',
+    color: 'hsl(var(--secondary))',
+  },
+  error: {
+    label: 'Error',
+    color: 'hsl(var(--destructive))',
+  },
+};
 
 export default function AdminDashboardPage() {
   const handleRepAdded = () => {
@@ -138,11 +157,14 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-headline text-3xl font-bold tracking-tight">
-          Dashboard
-        </h1>
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+            <h1 className="font-headline text-3xl font-bold tracking-tight">
+            Dashboard
+            </h1>
+            <p className="text-muted-foreground">An overview of the system status.</p>
+        </div>
+        <div className="flex flex-col gap-2 md:flex-row">
             <AddDoctorDialog onDoctorAdded={handleDoctorAdded} triggerButton={
               <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
             } />
@@ -174,7 +196,7 @@ export default function AdminDashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Recent Activity Log */}
-        <Card className="lg:col-span-3">
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="font-headline">Recent Activity</CardTitle>
             <CardDescription>An audit trail of recent system events.</CardDescription>
@@ -197,27 +219,30 @@ export default function AdminDashboardPage() {
         </Card>
         
         {/* Doctor Overview Widget */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle className="font-headline">Doctor Status</CardTitle>
-            <CardDescription>PPT generation status by city.</CardDescription>
+            <CardTitle className="font-headline">Presentation Status by City</CardTitle>
+            <CardDescription>Generated PPT status for all doctors.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-              {doctorStatusByCity.map(city => (
-                  <div key={city.city}>
-                      <div className="mb-2 flex items-center justify-between">
-                         <h4 className="font-medium">{city.city} <span className="text-sm text-muted-foreground">({city.total} doctors)</span></h4>
-                         <Button variant="ghost" size="sm" asChild>
-                            <Link href={`/admin/doctors?city=${city.city}`}>View <ArrowRight className="ml-2 h-4 w-4" /></Link>
-                         </Button>
-                      </div>
-                      <div className="flex space-x-2">
-                          <Badge variant="default" className="flex-1 justify-center"><CheckCircle2 className="mr-1.5 h-3 w-3" /> {city.updated} Updated</Badge>
-                          {city.review > 0 && <Badge variant="secondary" className="flex-1 justify-center"><Clock className="mr-1.5 h-3 w-3" /> {city.review} Review</Badge>}
-                          {city.error > 0 && <Badge variant="destructive" className="flex-1 justify-center"><AlertCircle className="mr-1.5 h-3 w-3" /> {city.error} Error</Badge>}
-                      </div>
-                  </div>
-              ))}
+          <CardContent>
+            <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
+              <BarChart accessibilityLayer data={doctorStatusByCity}>
+                <CartesianGrid vertical={false} />
+                <XAxis
+                  dataKey="city"
+                  tickLine={false}
+                  tickMargin={10}
+                  axisLine={false}
+                  tickFormatter={(value) => value.substring(0, 3)}
+                />
+                <YAxis />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="updated" stackId="a" fill="var(--color-updated)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="pending" stackId="a" fill="var(--color-pending)" />
+                <Bar dataKey="error" stackId="a" fill="var(--color-error)" />
+              </BarChart>
+            </ChartContainer>
           </CardContent>
         </Card>
       </div>
