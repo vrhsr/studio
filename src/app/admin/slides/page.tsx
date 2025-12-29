@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Lock } from 'lucide-react';
 
 type Slide = {
   id: string;
@@ -21,7 +20,7 @@ const allSlides: Slide[] = Array.from({ length: 36 }, (_, i) => ({
   id: `slide-${i + 1}`,
   number: i + 1,
   url: `https://picsum.photos/seed/${i + 1}/1920/1080`,
-  medicineName: `Standard Slide ${i + 1}`,
+  medicineName: `Standard`,
 }));
 
 export default function SlidesPage() {
@@ -63,11 +62,6 @@ export default function SlidesPage() {
                 <div className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/70 text-xs font-bold text-foreground">
                   {slide.number}
                 </div>
-                {slide.number === 1 && (
-                  <div className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/70 p-1 text-foreground">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                )}
               </div>
             ))}
           </div>
