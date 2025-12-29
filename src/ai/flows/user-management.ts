@@ -16,6 +16,7 @@
  * - listAllUsers: Securely lists all users from Firebase Auth for the admin panel.
  * - createUser: Creates a new user with an email/password, sets their initial custom claims,
  *   and creates their profile document in Firestore.
+ * - bootstrapFirstAdmin: A one-time use flow to grant admin rights to the first user.
  */
 
 import { ai } from '@/ai/genkit';
@@ -253,4 +254,56 @@ const createUserFlow = ai.defineFlow(
 
 export async function createUser(input: CreateUserInput): Promise<{uid: string}> {
   return createUserFlow(input);
+}
+
+
+/**
+ * !! DANGER: ONE-TIME USE FLOW !!
+ * This flow assigns the 'admin' role to a hardcoded user ID.
+ * It is intended to be used ONLY ONCE to bootstrap the first admin user.
+ * After use, the button triggering this flow should be removed from the UI.
+ */
+const bootstrapFirstAdminFlow = ai.defineFlow(
+  {
+    name: 'bootstrapFirstAdminFlow',
+    inputSchema: z.string().describe("The UID of the user to make an admin."),
+    outputSchema: z.object({ success: z.boolean(), message: z.string() }),
+  },
+  async (uid) => {
+    // Hardcoded UID for the first admin.
+    const FIRST_ADMIN_UID = "i7RKC6FSN5VTnRQTgbkDKieEFcz1";
+    if (uid !== FIRST_ADMIN_UID) {
+      return { success: false, message: "This function is only for the initial admin bootstrap." };
+    }
+
+    const adminApp = getFirebaseAdminApp();
+    const auth = getAuth(adminApp);
+    const firestore = getFirestore(adminApp);
+
+    try {
+      // Get existing claims to avoid overwriting them.
+      const userRecord = await auth.getUser(uid);
+      const currentClaims = userRecord.customClaims || {};
+
+      // Set the new role claim in Auth.
+      await auth.setCustomUserClaims(uid, { ...currentClaims, role: 'admin' });
+      
+      // Also update the user's document in Firestore.
+      await firestore.collection('users').doc(uid).set({ role: 'admin' }, { merge: true });
+
+      const message = `Successfully set role 'admin' for user ${uid}. Please log out and log back in.`;
+      console.log(message);
+      return { success: true, message };
+    } catch (error: any) {
+      console.error('Error bootstrapping first admin:', error);
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED')) {
+          throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. Ensure your server environment has valid Google Application Credentials.');
+      }
+      throw new Error(`Failed to bootstrap admin: ${error.message}`);
+    }
+  }
+);
+
+export async function bootstrapFirstAdmin(uid: string): Promise<{success: boolean, message: string}> {
+    return bootstrapFirstAdminFlow(uid);
 }

@@ -41,13 +41,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
-import { Loader, PlusCircle, Users } from 'lucide-react';
+import { Loader, PlusCircle, Users, ShieldQuestion } from 'lucide-react';
 import { z } from 'zod';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { AddRepDialog } from '../reps/AddRepDialog';
 import { Button } from '@/components/ui/button';
 
@@ -67,6 +67,7 @@ export default function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const firestore = useFirestore();
+  const { user: currentUser, role: currentUserRole } = useUser();
 
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
@@ -75,6 +76,12 @@ export default function UsersPage() {
   const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
 
   const fetchUsers = useCallback(async () => {
+    // Only admins can fetch users.
+    if (currentUserRole !== 'admin') {
+        setIsLoading(false);
+        // Don't show an error, just an empty state.
+        return;
+    }
     setIsLoading(true);
     setError(null);
     try {
@@ -91,11 +98,18 @@ export default function UsersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [toast]);
+  }, [toast, currentUserRole]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    // Fetch users if the current user is an admin.
+    if (currentUserRole === 'admin') {
+      fetchUsers();
+    } else {
+      // If the user is not an admin, we don't try to fetch the list.
+      // We show them the bootstrap button if they are the designated first admin.
+      setIsLoading(false);
+    }
+  }, [fetchUsers, currentUserRole]);
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
@@ -141,6 +155,34 @@ export default function UsersPage() {
     }
   };
 
+  const handleBootstrap = async () => {
+    if (!currentUser) return;
+    try {
+        const result = await bootstrapFirstAdmin(currentUser.uid);
+        if (result.success) {
+            toast({
+                title: 'Admin Role Granted!',
+                description: result.message,
+            });
+            // We can't refetch because the user doesn't have the role yet in their current session.
+            // They need to log out and log back in. The page will show a message.
+            setError("Admin role granted. Please log out and log back in to access this page.");
+        } else {
+             toast({
+                variant: 'destructive',
+                title: 'Bootstrap Failed',
+                description: result.message,
+            });
+        }
+    } catch (e: any) {
+         toast({
+            variant: 'destructive',
+            title: 'Bootstrap Failed',
+            description: e.message || 'An unknown error occurred.',
+        });
+    }
+  };
+
   const getRoleBadge = (role?: 'admin' | 'rep') => {
     if (role === 'admin') {
       return <Badge variant="destructive">Admin</Badge>;
@@ -150,7 +192,39 @@ export default function UsersPage() {
     }
     return <Badge variant="outline">Not Set</Badge>;
   };
+  
+  // Designated UID for the first admin from your logs
+  const FIRST_ADMIN_UID = "i7RKC6FSN5VTnRQTgbkDKieEFcz1";
 
+  // This is the view for a non-admin user. It shows either the bootstrap button or a permission denied message.
+  if (currentUserRole !== 'admin') {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline">Permission Denied</CardTitle>
+                <CardDescription>
+                You do not have permission to view this page. Only admins can manage users and roles.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="text-center">
+                 {currentUser?.uid === FIRST_ADMIN_UID ? (
+                    <div className="space-y-4">
+                        <p>You appear to be the designated first administrator, but your account doesn't have the 'admin' role yet. Click the button below to grant yourself admin privileges.</p>
+                        <Button onClick={handleBootstrap}>
+                            <ShieldQuestion className="mr-2 h-4 w-4" />
+                            Make Me Admin
+                        </Button>
+                        <p className="text-sm text-muted-foreground">After clicking, you must log out and log back in for the changes to take effect.</p>
+                    </div>
+                ) : (
+                    <p>{error || "Contact an administrator to get the required permissions."}</p>
+                )}
+            </CardContent>
+        </Card>
+    )
+  }
+
+  // This is the view for an admin user.
   return (
     <div className="space-y-6">
        <div className="flex items-center justify-between">

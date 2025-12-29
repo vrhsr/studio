@@ -16,7 +16,7 @@ service cloud.firestore {
 
     function isOwner(userId) {
       // Check if the requesting user's UID matches the document's UID.
-      return request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
     function isRepInCity(city) {
