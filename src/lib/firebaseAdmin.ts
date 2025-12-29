@@ -1,25 +1,27 @@
 import admin from 'firebase-admin';
-import {config} from 'dotenv';
 
-// Explicitly load environment variables from a .env file
-config();
+// This is the critical diagnostic step. It will log the content of the environment variable
+// to the server console when this file is loaded.
+console.log("ENV CHECK:", process.env.FIREBASE_SERVICE_ACCOUNT);
 
 if (!admin.apps.length) {
   // Check if the service account key is available in the environment
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+  const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
+  
+  if (!serviceAccountString) {
     throw new Error(
-      'FIREBASE_SERVICE_ACCOUNT environment variable is not set. Please ensure it is correctly configured in your .env or .env.local file.'
+      'FIREBASE_SERVICE_ACCOUNT environment variable is not set or not loaded. Please ensure it is correctly configured in your .env.local file and the server is restarted.'
     );
   }
 
   try {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    const serviceAccount = JSON.parse(serviceAccountString);
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
     });
   } catch (e: any) {
     console.error(
-      'Failed to parse or use FIREBASE_SERVICE_ACCOUNT. Make sure it is a valid, single-line JSON string.',
+      'Failed to parse or use FIREBASE_SERVICE_ACCOUNT. Make sure it is a valid, single-line JSON string in your .env.local file.',
       e
     );
     throw new Error(
