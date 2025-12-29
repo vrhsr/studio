@@ -9,18 +9,62 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { CITIES } from '@/lib/cities';
 import { Button } from '@/components/ui/button';
-import { HeartPulse, Users } from 'lucide-react';
+import { HeartPulse, Users, Loader } from 'lucide-react';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection, query, where } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 
-const cityData = [
-  { name: 'HOSUR', doctors: 43, reps: 12 },
-  { name: 'SALEM', doctors: 27, reps: 7 },
-  { name: 'DHARMAPURI', doctors: 19, reps: 5 },
-  { name: 'KALLAKURICHI', doctors: 11, reps: 4 },
-];
+type City = { id: string; name: string };
+type Doctor = { id: string; city: string };
+type Rep = { id: string; city: string; role: string };
 
 export default function CitiesPage() {
+  const firestore = useFirestore();
+
+  // Memoize collections to prevent re-renders
+  const citiesCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'cities') : null),
+    [firestore]
+  );
+  const doctorsCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'doctors') : null),
+    [firestore]
+  );
+  const repsCollection = useMemoFirebase(
+    () => (firestore ? query(collection(firestore, 'users'), where('role', '==', 'rep')) : null),
+    [firestore]
+  );
+  
+  // Fetch data from collections
+  const { data: cities, isLoading: isLoadingCities } = useCollection<Omit<City, 'id'>>(citiesCollection);
+  const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsCollection);
+  const { data: reps, isLoading: isLoadingReps } = useCollection<Rep>(repsCollection);
+
+  const isLoading = isLoadingCities || isLoadingDoctors || isLoadingReps;
+  
+  const cityData = useMemoFirebase(() => {
+    if (!cities || !doctors || !reps) return [];
+
+    return cities.map(city => {
+      const cityDoctors = doctors.filter(d => d.city === city.name).length;
+      const cityReps = reps.filter(r => r.city === city.name).length;
+      return {
+        name: city.name,
+        doctors: cityDoctors,
+        reps: cityReps,
+      };
+    });
+  }, [cities, doctors, reps]);
+
+  if (isLoading) {
+    return (
+        <div className="flex h-64 items-center justify-center">
+            <Loader className="h-12 w-12 animate-spin text-primary" />
+        </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <h1 className="font-headline text-3xl font-bold tracking-tight">
