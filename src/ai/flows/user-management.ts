@@ -38,7 +38,7 @@ const CreateUserInputSchema = z.object({
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 
 
-export const RoleUserSchema = z.object({
+const RoleUserSchema = z.object({
   uid: z.string(),
   email: z.string().optional(),
   displayName: z.string().optional(),

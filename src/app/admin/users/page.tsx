@@ -24,10 +24,21 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity, type RoleUser } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from 'lucide-react';
 import { CITIES, City } from '@/lib/cities';
+import { z } from 'zod';
+
+const RoleUserSchema = z.object({
+  uid: z.string(),
+  email: z.string().optional(),
+  displayName: z.string().optional(),
+  role: z.enum(['admin', 'rep']).optional(),
+  city: z.string().optional(),
+});
+type RoleUser = z.infer<typeof RoleUserSchema>;
+
 
 export default function UsersPage() {
   const [users, setUsers] = useState<RoleUser[]>([]);
