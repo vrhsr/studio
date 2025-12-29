@@ -53,7 +53,7 @@ const allSlides: Slide[] = [
   { id: 'slide-33', number: 33, url: `https://picsum.photos/seed/133/1920/1080`, medicineName: 'Sleep-Well' },
   { id: 'slide-34', number: 34, url: `https://picsum.photos/seed/134/1920/1080`, medicineName: 'Focus-Max' },
   { id: 'slide-35', number: 35, url: `https://picsum.photos/seed/135/1920/1080`, medicineName: 'Immuno-Shield' },
-  { id: 'slide-36', number: 36, url: `https://picsum.photos/seed/136/1920/1080`, medicineName: 'Probio-Gut' },
+  { id: 'slide-36', number: 36, url: 'https://res.cloudinary.com/daxtfjb3u/image/upload/v1767006401/36_THANKYOU_l2yyqj.jpg', medicineName: 'Thank You' },
 ];
 
 
