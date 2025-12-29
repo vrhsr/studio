@@ -22,6 +22,9 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
 
+// Check if the environment variable is loaded. This will log on the server.
+console.log("ENV CHECK:", process.env.FIREBASE_SERVICE_ACCOUNT?.length);
+
 // Define Zod schemas for input and output types
 const SetUserRoleInputSchema = z.object({
   uid: z.string().describe('The unique ID of the user.'),
@@ -217,7 +220,7 @@ const createUserFlow = ai.defineFlow(
         throw new Error('A user with this email address already exists.');
       }
       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to create user: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
+        throw new Error('Failed to create user: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to create user: ${error.message}`);
     }
@@ -230,11 +233,9 @@ export async function createUser(input: CreateUserInput): Promise<{uid: string}>
 
 
 /**
- * !! DANGER: THIS FLOW IS DISABLED !!
- * This flow was used to assign the 'admin' role to the first user.
- * It has been disabled to prevent accidental reuse. Do not re-enable.
+ * This flow assigns the 'admin' role to the first user.
+ * It should be used ONCE and then disabled.
  */
-/*
 const bootstrapFirstAdminFlow = ai.defineFlow(
   {
     name: 'bootstrapFirstAdminFlow',
@@ -245,7 +246,9 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
     // Hardcoded UID for the first admin.
     const FIRST_ADMIN_UID = "i7RKC6FSN5VTnRQTgbkDKieEFcz1";
     if (uid !== FIRST_ADMIN_UID) {
-      return { success: false, message: "This function is only for the initial admin bootstrap." };
+      const message = `Bootstrap failed: Input UID "${uid}" does not match the target UID "${FIRST_ADMIN_UID}".`;
+      console.error(message);
+      return { success: false, message };
     }
 
     try {
@@ -278,4 +281,3 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
 export async function bootstrapFirstAdmin(uid: string): Promise<{success: boolean, message: string}> {
     return bootstrapFirstAdminFlow(uid);
 }
-*/

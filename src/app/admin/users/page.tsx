@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader, Users, ShieldQuestion } from 'lucide-react';
 import { z } from 'zod';
@@ -84,14 +84,37 @@ export default function UsersPage() {
   }, [toast]);
 
   useEffect(() => {
-    // Fetch users ONLY if the current user is an admin.
     if (!isUserLoading && currentUserRole === 'admin') {
       fetchUsers();
     } else if (!isUserLoading) {
-      // If the user is not an admin, stop the loading indicator.
       setIsLoading(false);
     }
   }, [fetchUsers, currentUserRole, isUserLoading]);
+
+  const handleBootstrapAdmin = async () => {
+    if (!currentUser) {
+        toast({ variant: 'destructive', title: 'Not logged in', description: 'You must be logged in to perform this action.' });
+        return;
+    }
+    try {
+        const result = await bootstrapFirstAdmin(currentUser.uid);
+        if (result.success) {
+            toast({
+                title: 'Admin Bootstrap Success',
+                description: 'Role set to admin. Please log out and log back in for changes to take effect.',
+            });
+        } else {
+            throw new Error(result.message);
+        }
+    } catch (e: any) {
+        console.error('Failed to bootstrap admin:', e);
+        toast({
+            variant: 'destructive',
+            title: 'Admin Bootstrap Failed',
+            description: e.message || 'An unknown error occurred.',
+        });
+    }
+  };
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
@@ -160,10 +183,9 @@ export default function UsersPage() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline">DEBUG: Bootstrap Status</CardTitle>
+                <CardTitle className="font-headline">Permission Denied & Bootstrap</CardTitle>
                 <CardDescription>
-                  This is a temporary debug screen. Your current user details are below. 
-                  The `currentUserRole` must be 'admin' to proceed.
+                  You do not have the 'admin' role. If you are the first user, you must bootstrap your admin role.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
@@ -178,9 +200,10 @@ export default function UsersPage() {
                  <div>
                   <h3 className="font-bold">Instructions:</h3>
                   <p>
-                    If the role is not 'admin', the bootstrap process failed. The most likely causes are a malformed `FIREBASE_SERVICE_ACCOUNT` in your `.env.local` file or failure to restart the server after setting it. Please verify the environment variable and restart the server, then log out and log back in.
+                    If the role is not 'admin', the bootstrap process failed. The most likely cause is a misconfigured `FIREBASE_SERVICE_ACCOUNT` in your `.env.local` file. Please ensure this is a one-line JSON string, restart the server, and click the button below.
                   </p>
                 </div>
+                <Button onClick={handleBootstrapAdmin}>Bootstrap Admin Role</Button>
             </CardContent>
         </Card>
     )
