@@ -49,24 +49,34 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { user, role, isUserLoading } = useUser();
   const adminAvatar = PlaceHolderImages.find((img) => img.id === 'admin-avatar');
 
-  useEffect(() => {
-    if (!isUserLoading && (!user || role !== 'admin')) {
-      router.push('/admin-login');
-    }
-  }, [user, role, isUserLoading, router]);
+  // useEffect(() => {
+  //   if (!isUserLoading && (!user || role !== 'admin')) {
+  //     router.push('/admin-login');
+  //   }
+  // }, [user, role, isUserLoading, router]);
 
-  if (isUserLoading || !user || role !== 'admin') {
+  // if (isUserLoading || !user) { // || role !== 'admin') {
+  //   return (
+  //     <div className="flex h-screen items-center justify-center">
+  //       <Loader className="h-12 w-12 animate-spin text-primary" />
+  //     </div>
+  //   );
+  // }
+  
+  const handleLogout = () => {
+    if (auth) {
+      auth.signOut();
+    }
+    router.push('/');
+  };
+
+  if (isUserLoading || !user) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
-  
-  const handleLogout = () => {
-    auth.signOut();
-    router.push('/');
-  };
 
   return (
     <SidebarProvider>
