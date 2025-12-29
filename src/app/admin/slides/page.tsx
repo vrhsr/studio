@@ -41,9 +41,7 @@ const DEFAULT_SLIDE_MEDICINE_NAME = 'BROLINCTUS-LS';
 export default function SlidesPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [forceRerender, setForceRerender] = useState(false);
-
-
+  
   const slidesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'slides') : null),
     [firestore]
@@ -53,17 +51,18 @@ export default function SlidesPage() {
     data: slides,
     isLoading,
     error,
+    forceRefetch,
   } = useCollection<Omit<Slide, 'id'>>(slidesCollection);
 
   const sortedSlides = useMemo(() => {
     if (!slides) return [];
     
-    const defaultSlide = slides.find(s => s.medicineName === DEFAULT_SLIDE_MEDICINE_NAME);
+    const defaultSlides = slides.filter(s => s.medicineName === DEFAULT_SLIDE_MEDICINE_NAME);
     const otherSlides = slides
       .filter(s => s.medicineName !== DEFAULT_SLIDE_MEDICINE_NAME)
       .sort((a, b) => a.medicineName.localeCompare(b.medicineName));
 
-    return defaultSlide ? [defaultSlide, ...otherSlides] : otherSlides;
+    return [...defaultSlides, ...otherSlides];
 
   }, [slides]);
 
@@ -73,7 +72,7 @@ export default function SlidesPage() {
       title: 'Slide Uploaded',
       description: 'The new slide has been added to the library.',
     });
-    setForceRerender(prev => !prev);
+    forceRefetch();
   };
 
   const handleDelete = async (slide: Slide) => {
@@ -89,6 +88,7 @@ export default function SlidesPage() {
         title: 'Slide Deleted',
         description: `Slide ${slide.number} has been removed.`,
       });
+      forceRefetch();
     } catch (e: any) {
       console.error(e);
       toast({
