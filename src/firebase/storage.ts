@@ -7,12 +7,12 @@ import {
   getDownloadURL,
   deleteObject,
 } from 'firebase/storage';
-import { getFirebaseApp } from '@/firebase/provider';
+import { initializeFirebase } from '@/firebase';
 
 // This is an initialized Firebase app instance
 // It is the same one used by useFirebaseApp()
-const app = getFirebaseApp();
-const storage = getStorage(app);
+const { firebaseApp } = initializeFirebase();
+const storage = getStorage(firebaseApp);
 
 interface UploadResult {
   downloadURL: string;

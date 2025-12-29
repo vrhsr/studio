@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -39,6 +39,8 @@ type Slide = {
 export default function SlidesPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [forceRerender, setForceRerender] = useState(false);
+
 
   const slidesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'slides') : null),
@@ -61,6 +63,7 @@ export default function SlidesPage() {
       title: 'Slide Uploaded',
       description: 'The new slide has been added to the library.',
     });
+    setForceRerender(prev => !prev);
   };
 
   const handleDelete = async (slide: Slide) => {
