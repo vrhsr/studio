@@ -26,12 +26,13 @@ import {
   AlertCircle,
   PlusCircle,
   UploadCloud,
-  RefreshCw,
   CheckCircle2,
   Clock,
   ArrowRight,
 } from 'lucide-react';
 import Link from 'next/link';
+import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
+import React from 'react';
 
 // Mock Data based on the provided requirements
 const stats = [
@@ -124,6 +125,11 @@ const doctorStatusByCity = [
 ]
 
 export default function AdminDashboardPage() {
+  const handleRepAdded = () => {
+    // Here you would typically re-fetch data or update state
+    console.log("A new representative has been added from the dashboard.");
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -132,7 +138,9 @@ export default function AdminDashboardPage() {
         </h1>
         <div className="flex gap-2">
             <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
-            <Button variant="outline"><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
+            <AddRepDialog onRepAdded={handleRepAdded} triggerButton={
+              <Button variant="outline"><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
+            } />
             <Button><UploadCloud className="mr-2 h-4 w-4" /> Upload Slide</Button>
         </div>
       </div>
