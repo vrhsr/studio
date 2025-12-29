@@ -24,18 +24,13 @@ import { Input } from '@/components/ui/input';
 import { CITIES } from '@/lib/cities';
 import { cn } from '@/lib/utils';
 import type { Doctor } from './page';
+import { allSlides } from '@/lib/slides';
 
 interface AddDoctorDialogProps {
   defaultCity?: string;
   onDoctorAdded: (doctor: Omit<Doctor, 'id' | 'status'>) => void;
   triggerButton: React.ReactNode;
 }
-
-const allSlides = Array.from({ length: 36 }, (_, i) => ({
-  id: `slide-${i + 1}`,
-  number: i + 1,
-  url: `https://placehold.co/1920x1080/000000/FFF?text=Slide+${i + 1}`,
-}));
 
 function DoctorForm({
   doctor,
@@ -136,18 +131,21 @@ export function EditSlidesForm({
       </DialogHeader>
       <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1 border rounded-md">
         {allSlides.map((slide) => (
-          <div key={slide.id} className="relative aspect-video">
+          <div key={slide.id} className="relative aspect-[16/9] cursor-pointer" onClick={() => toggleSlide(slide.number)}>
             <img
               src={slide.url}
               alt={`Slide ${slide.number}`}
               className={cn(
-                'w-full h-full object-cover rounded-md cursor-pointer transition-all',
+                'w-full h-full object-cover rounded-md transition-all',
                 selectedSlides.includes(slide.number)
                   ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
                   : 'opacity-60 hover:opacity-100'
               )}
-              onClick={() => toggleSlide(slide.number)}
             />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent rounded-md" />
+            <div className="absolute bottom-1 left-1.5 right-1.5">
+               <p className="text-white text-xs font-bold truncate">{slide.medicineName}</p>
+            </div>
             <div className="absolute top-1 right-1 bg-background/70 text-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
               {slide.number}
             </div>
