@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Loader, Trash2 } from 'lucide-react';
+import { PlusCircle, Loader, Trash2, Lock } from 'lucide-react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -36,6 +36,8 @@ type Slide = {
   storagePath: string;
 };
 
+const DEFAULT_SLIDE_MEDICINE_NAME = 'BROLINCTUS-LS';
+
 export default function SlidesPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -54,7 +56,15 @@ export default function SlidesPage() {
   } = useCollection<Omit<Slide, 'id'>>(slidesCollection);
 
   const sortedSlides = useMemo(() => {
-    return slides ? [...slides].sort((a, b) => a.number - b.number) : [];
+    if (!slides) return [];
+    
+    const defaultSlide = slides.find(s => s.medicineName === DEFAULT_SLIDE_MEDICINE_NAME);
+    const otherSlides = slides
+      .filter(s => s.medicineName !== DEFAULT_SLIDE_MEDICINE_NAME)
+      .sort((a, b) => a.medicineName.localeCompare(b.medicineName));
+
+    return defaultSlide ? [defaultSlide, ...otherSlides] : otherSlides;
+
   }, [slides]);
 
   const onSlideUploaded = () => {
@@ -120,54 +130,64 @@ export default function SlidesPage() {
           )}
           {!isLoading && !error && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {sortedSlides.map((slide) => (
-                <div
-                  key={slide.id}
-                  className="group relative aspect-[16/9] w-full overflow-hidden rounded-lg border bg-card text-center transition-all hover:border-primary/50 hover:shadow-md"
-                >
-                  <img
-                    src={slide.url}
-                    alt={`Slide ${slide.number}`}
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+              {sortedSlides.map((slide) => {
+                const isDefaultSlide = slide.medicineName === DEFAULT_SLIDE_MEDICINE_NAME;
+                return (
+                  <div
+                    key={slide.id}
+                    className="group relative aspect-[16/9] w-full overflow-hidden rounded-lg border bg-card text-center transition-all hover:border-primary/50 hover:shadow-md"
+                  >
+                    <img
+                      src={slide.url}
+                      alt={`Slide ${slide.number}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-                  <div className="absolute bottom-2 left-2 text-left text-white">
-                    <p className="text-sm font-bold">{slide.medicineName}</p>
-                  </div>
+                    <div className="absolute bottom-2 left-2 text-left text-white">
+                      <p className="text-sm font-bold">{slide.medicineName}</p>
+                    </div>
 
-                  <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-sm font-bold text-foreground">
-                    {slide.number}
+                    <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-sm font-bold text-foreground">
+                      {slide.number}
+                    </div>
+
+                    {isDefaultSlide ? (
+                        <div className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary/80 text-secondary-foreground" title="This slide cannot be deleted.">
+                            <Lock className="h-3 w-3" />
+                        </div>
+                    ) : (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-2 left-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently delete slide {slide.number} (
+                              {slide.medicineName}) and its image from storage. This
+                              action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDelete(slide)}>
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
                   </div>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="destructive"
-                        size="icon"
-                        className="absolute top-2 left-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          This will permanently delete slide {slide.number} (
-                          {slide.medicineName}) and its image from storage. This
-                          action cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleDelete(slide)}>
-                          Delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </CardContent>
