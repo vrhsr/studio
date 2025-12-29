@@ -211,7 +211,7 @@ const createUserFlow = ai.defineFlow(
       console.log(`User ${email} created with temporary password: ${temporaryPassword}. They should reset it.`);
 
       return { uid };
-    } catch (error: any) => {
+    } catch (error: any) {
       console.error('Error creating new user:', error);
       if (error.code === 'auth/email-already-exists') {
         throw new Error('A user with this email address already exists.');
