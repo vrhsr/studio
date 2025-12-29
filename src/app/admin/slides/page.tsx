@@ -8,12 +8,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Loader, Trash2, Lock } from 'lucide-react';
+import { Loader, Trash2, Lock } from 'lucide-react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/firebase/provider';
-import UploadSlideDialog from './UploadSlideDialog';
 import { deleteFile } from '@/firebase/storage';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -66,15 +65,6 @@ export default function SlidesPage() {
 
   }, [slides]);
 
-  const onSlideUploaded = () => {
-    // The useCollection hook will automatically update the list
-    toast({
-      title: 'Slide Uploaded',
-      description: 'The new slide has been added to the library.',
-    });
-    forceRefetch();
-  };
-
   const handleDelete = async (slide: Slide) => {
     if (!firestore) return;
     try {
@@ -106,12 +96,6 @@ export default function SlidesPage() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Slides Library
         </h1>
-        <UploadSlideDialog onSlideUploaded={onSlideUploaded}>
-          <Button>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Upload Slide
-          </Button>
-        </UploadSlideDialog>
       </div>
       <Card>
         <CardHeader>
