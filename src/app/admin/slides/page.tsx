@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Lock } from 'lucide-react';
 
 type Slide = {
   id: string;
@@ -58,6 +59,15 @@ export default function SlidesPage() {
                 <div className="absolute bottom-2 left-2 text-left text-white">
                   <p className="text-sm font-bold">{slide.medicineName}</p>
                 </div>
+
+                <div className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/70 text-xs font-bold text-foreground">
+                  {slide.number}
+                </div>
+                {slide.number === 1 && (
+                  <div className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/70 p-1 text-foreground">
+                    <Lock className="h-4 w-4" />
+                  </div>
+                )}
               </div>
             ))}
           </div>
