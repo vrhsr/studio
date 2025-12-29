@@ -11,40 +11,17 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Stethoscope, ArrowLeft, Chrome } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import {
-  signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
 } from 'firebase/auth';
-import { Separator } from '@/components/ui/separator';
 
 export default function RepLoginPage() {
   const router = useRouter();
   const auth = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  const handleEmailLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!auth) {
-      setError('Authentication service is not available.');
-      return;
-    }
-
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      router.push('/rep');
-    } catch (err: any) {
-      handleAuthError(err);
-    }
-  };
 
   const handleGoogleLogin = async () => {
     setError(null);
@@ -80,7 +57,7 @@ export default function RepLoginPage() {
       case 'auth/configuration-not-found':
       case 'auth/operation-not-allowed':
         setError(
-          'This sign-in method is not enabled. Please enable Email/Password and Google sign-in in your Firebase project console.'
+          'This sign-in method is not enabled. Please enable Google sign-in in your Firebase project console.'
         );
         break;
       case 'auth/popup-closed-by-user':
@@ -118,46 +95,6 @@ export default function RepLoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleEmailLogin} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="rep@example.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="bg-background"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                className="bg-background"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <Button
-              type="submit"
-              className="w-full bg-primary py-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
-            >
-              Login
-            </Button>
-          </form>
-
-          <div className="my-4 flex items-center">
-            <Separator className="flex-1" />
-            <span className="mx-4 text-xs uppercase text-muted-foreground">
-              Or
-            </span>
-            <Separator className="flex-1" />
-          </div>
-
           <Button
             variant="outline"
             className="w-full py-6 text-base font-bold"
