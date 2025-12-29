@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initializeApp, getApps, App } from 'firebase-admin/app';
-import { City, CITIES } from '@/lib/cities';
+import { CITIES } from '@/lib/cities';
 
 // Define Zod schemas for input and output types
 const SetUserRoleInputSchema = z.object({
@@ -36,16 +36,6 @@ const CreateUserInputSchema = z.object({
     role: z.enum(['admin', 'rep']),
 });
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
-
-
-const RoleUserSchema = z.object({
-  uid: z.string(),
-  email: z.string().optional(),
-  displayName: z.string().optional(),
-  role: z.enum(['admin', 'rep']).optional(),
-  city: z.string().optional(),
-});
-export type RoleUser = z.infer<typeof RoleUserSchema>;
 
 // Initialize Firebase Admin SDK
 function getFirebaseAdminApp(): App {
@@ -140,7 +130,13 @@ export async function setUserCity(input: SetUserCityInput): Promise<{success: bo
 const listAllUsersFlow = ai.defineFlow(
   {
     name: 'listAllUsersFlow',
-    outputSchema: z.array(RoleUserSchema),
+    outputSchema: z.array(z.object({
+      uid: z.string(),
+      email: z.string().optional(),
+      displayName: z.string().optional(),
+      role: z.enum(['admin', 'rep']).optional(),
+      city: z.string().optional(),
+    })),
   },
   async () => {
     const adminApp = getFirebaseAdminApp();
@@ -149,21 +145,21 @@ const listAllUsersFlow = ai.defineFlow(
 
     try {
       const userRecords = await auth.listUsers();
-      const users: RoleUser[] = [];
       
       const userDocs = await firestore.collection('users').get();
       const userDocsData = new Map(userDocs.docs.map(doc => [doc.id, doc.data()]));
 
-      for (const user of userRecords.users) {
+      const users = userRecords.users.map(user => {
         const firestoreUser = userDocsData.get(user.uid);
-        users.push({
+        return {
           uid: user.uid,
           email: user.email,
           displayName: firestoreUser?.name || user.displayName,
           role: (user.customClaims?.['role'] as 'admin' | 'rep' | undefined),
           city: (user.customClaims?.['city'] as string | undefined),
-        });
-      }
+        };
+      });
+
       return users;
     } catch (error: any) {
       console.error('Error listing users:', error);
@@ -172,7 +168,7 @@ const listAllUsersFlow = ai.defineFlow(
   }
 );
 
-export async function listAllUsers(): Promise<RoleUser[]> {
+export async function listAllUsers() {
     return listAllUsersFlow();
 }
 
@@ -227,6 +223,9 @@ const createUserFlow = ai.defineFlow(
       console.error('Error creating new user:', error);
       if (error.code === 'auth/email-already-exists') {
         throw new Error('A user with this email address already exists.');
+      }
+      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token')) {
+          throw new Error('Failed to create user: The backend is not authenticated. This is likely due to missing Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud.');
       }
       throw new Error(`Failed to create user: ${error.message}`);
     }
