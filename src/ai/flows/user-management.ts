@@ -1,11 +1,21 @@
 'use server';
 
 /**
- * @fileOverview Flows for managing user roles and claims via the Firebase Admin SDK.
- * - setUserRole: Sets a custom claim 'role' on a user.
- * - setUserCity: Sets a custom claim 'city' on a user.
- * - listAllUsers: Lists all users from Firebase Auth.
- * - createUser: Creates a new user with email, password, and custom claims.
+ * @fileOverview This file contains secure, server-side Genkit flows for user management.
+ * These flows use the Firebase Admin SDK, which has the necessary elevated privileges to perform
+ * administrative actions like creating users or changing their roles. Client-side code CANNOT
+ * perform these actions directly.
+ *
+ * The key security mechanism is Firebase Custom Claims. We attach a 'role' and 'city' to a
+ * user's authentication token. These claims are then read by Firestore Security Rules to
+ * grant or deny access to data, ensuring a robust, server-enforced security model.
+ *
+ * Flows exported:
+ * - setUserRole: Sets a custom claim 'role' on a user's Auth token.
+ * - setUserCity: Sets a custom claim 'city' on a user's Auth token (for reps).
+ * - listAllUsers: Securely lists all users from Firebase Auth for the admin panel.
+ * - createUser: Creates a new user with an email/password, sets their initial custom claims,
+ *   and creates their profile document in Firestore.
  */
 
 import { ai } from '@/ai/genkit';

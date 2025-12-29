@@ -1,5 +1,22 @@
 'use client';
 
+/**
+ * @fileoverview This component is the primary admin interface for managing user roles and city assignments.
+ *
+ * How it works:
+ * 1.  **Fetch Users**: On component mount, it calls the `listAllUsers` server flow. This flow uses the
+ *     Firebase Admin SDK on the backend to securely fetch a list of all users from Firebase Auth.
+ * 2.  **Display Users**: The fetched users are displayed in a table with dropdowns for `Role` and `City`.
+ * 3.  **Update Roles/Cities**: When an admin changes a value in a dropdown, it triggers the corresponding
+ *     `setUserRole` or `setUserCity` server flow.
+ * 4.  **Secure Backend Update**: These server flows use the Firebase Admin SDK to set custom claims
+ *     (e.g., `{ role: 'admin' }` or `{ city: 'HOSUR' }`) on the user's authentication token. These
+ *     claims are what Firestore Security Rules use to grant permissions.
+ * 5.  **State Update**: The local component state is updated optimistically to reflect the change immediately
+ *     in the UI. The user must log out and log back in for the new claims to be reflected in their token
+ *     and for security rules to apply the new permissions.
+ */
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Card,
