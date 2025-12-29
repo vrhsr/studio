@@ -139,9 +139,13 @@ export default function AdminDashboardPage() {
         <div className="flex gap-2">
             <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
             <AddRepDialog onRepAdded={handleRepAdded} triggerButton={
-              <Button variant="outline"><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
+              <Button><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
             } />
-            <Button><UploadCloud className="mr-2 h-4 w-4" /> Upload Slide</Button>
+            <Button asChild>
+              <Link href="/admin/slides">
+                <UploadCloud className="mr-2 h-4 w-4" /> Upload Slide
+              </Link>
+            </Button>
         </div>
       </div>
       
