@@ -42,10 +42,12 @@ function DoctorForm({
   doctor,
   onSave,
   defaultCity,
+  isSaving,
 }: {
   doctor?: Partial<WithId<Doctor>>;
   onSave: (details: { name: string; city: string }) => void;
   defaultCity?: string;
+  isSaving?: boolean;
 }) {
   const [name, setName] = React.useState(doctor?.name || '');
   const [city, setCity] = React.useState(doctor?.city || defaultCity || '');
@@ -79,6 +81,7 @@ function DoctorForm({
             placeholder="e.g., Dr. John Doe"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            disabled={isSaving}
           />
         </div>
         <div>
@@ -86,7 +89,7 @@ function DoctorForm({
           <Select
             value={city}
             onValueChange={setCity}
-            disabled={!!defaultCity || isLoadingCities}
+            disabled={!!defaultCity || isLoadingCities || isSaving}
           >
             <SelectTrigger id="city">
               <SelectValue placeholder="Select a city" />
@@ -107,9 +110,9 @@ function DoctorForm({
       </div>
       <DialogFooter>
         <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline" disabled={isSaving}>Cancel</Button>
         </DialogClose>
-        <Button onClick={handleSave} disabled={!name || !city || isLoadingCities}>
+        <Button onClick={handleSave} disabled={!name || !city || isLoadingCities || isSaving}>
           Next: Assign Slides
         </Button>
       </DialogFooter>
@@ -120,9 +123,11 @@ function DoctorForm({
 export function EditSlidesForm({
   doctor,
   onSave,
+  isSaving,
 }: {
   doctor: Partial<WithId<Doctor>>;
   onSave: (slides: number[]) => void;
+  isSaving?: boolean;
 }) {
   const [selectedSlides, setSelectedSlides] = React.useState(
     doctor.selectedSlides || []
@@ -141,13 +146,12 @@ export function EditSlidesForm({
       <DialogHeader>
         <DialogTitle>Assign Slides for {doctor.name}</DialogTitle>
         <DialogDescription>
-          Select the slides to include in the presentation. This will create the
-          initial presentation.
+          Select the slides to include in the presentation. The presentation will be generated immediately after saving.
         </DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1 border rounded-md">
         {allSlides.map((slide) => (
-          <div key={slide.id} className="relative aspect-[16/9] cursor-pointer" onClick={() => toggleSlide(slide.number)}>
+          <div key={slide.id} className={cn("relative aspect-[16/9]", isSaving ? "cursor-not-allowed" : "cursor-pointer")} onClick={() => !isSaving && toggleSlide(slide.number)}>
             <img
               src={slide.url}
               alt={`Slide ${slide.number}`}
@@ -170,13 +174,14 @@ export function EditSlidesForm({
       </div>
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
+          <Button variant="outline" disabled={isSaving}>Cancel</Button>
         </DialogClose>
         <Button
           onClick={() => onSave(selectedSlides)}
-          disabled={selectedSlides.length === 0}
+          disabled={selectedSlides.length === 0 || isSaving}
         >
-          Save and Create Presentation
+          {isSaving ? <Loader className="mr-2 h-4 w-4 animate-spin"/> : null}
+          {isSaving ? 'Generating...' : 'Save and Create Presentation'}
         </Button>
       </DialogFooter>
     </>
@@ -191,12 +196,13 @@ export function AddDoctorDialog({
   const [isOpen, setIsOpen] = React.useState(false);
   const [step, setStep] = React.useState<'form' | 'slides'>('form');
   const [newDoctorDetails, setNewDoctorDetails] = React.useState<Partial<Doctor> | null>(null);
+  const [isSaving, setIsSaving] = React.useState(false);
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
-      // Reset state when dialog closes
       setStep('form');
       setNewDoctorDetails(null);
+      setIsSaving(false);
     }
     setIsOpen(open);
   };
@@ -206,15 +212,16 @@ export function AddDoctorDialog({
     setStep('slides');
   };
 
-  const handleNewDoctorSlidesSave = (slides: number[]) => {
+  const handleNewDoctorSlidesSave = async (slides: number[]) => {
     if (newDoctorDetails) {
-      onDoctorAdded({
-        name: newDoctorDetails.name!,
-        city: newDoctorDetails.city!,
-        selectedSlides: slides,
-      });
+        setIsSaving(true);
+        await onDoctorAdded({
+            name: newDoctorDetails.name!,
+            city: newDoctorDetails.city!,
+            selectedSlides: slides,
+        });
     }
-    handleOpenChange(false); // Close dialog
+    handleOpenChange(false);
   };
 
   return (
@@ -225,16 +232,16 @@ export function AddDoctorDialog({
           <DoctorForm
             onSave={handleDoctorFormSave}
             defaultCity={defaultCity}
+            isSaving={isSaving}
           />
         ) : (
           <EditSlidesForm
             doctor={newDoctorDetails!}
             onSave={handleNewDoctorSlidesSave}
+            isSaving={isSaving}
           />
         )}
       </DialogContent>
     </Dialog>
   );
 }
-
-    

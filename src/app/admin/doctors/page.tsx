@@ -38,25 +38,39 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import React from 'react';
+import React, { useTransition } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AddDoctorDialog, EditSlidesForm } from './AddDoctorDialog';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
-import { collection, query, where, addDoc, doc, updateDoc, deleteDoc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, query, where, addDoc, doc, updateDoc, deleteDoc, getDocs, serverTimestamp, writeBatch, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { autoGeneratePPT } from '@/ai/flows/ppt-auto-generation';
+import { allSlides } from '@/lib/slides';
 
 export type Doctor = { 
   name: string;
   city: string;
   selectedSlides: number[];
-  status?: 'ready' | 'pending' | 'error'; // status is more of a UI concern based on presentation
 };
 
+type Presentation = { 
+  doctorId: string;
+  city: string;
+  pptUrl?: string;
+  updatedAt: Timestamp;
+  updatedBy: string;
+  dirty: boolean;
+  error?: string;
+};
+
+type EnrichedDoctor = WithId<Doctor> & {
+    presentationStatus?: 'ready' | 'pending' | 'error' | 'generating';
+};
 
 export default function DoctorsPage() {
   const searchParams = useSearchParams();
@@ -67,6 +81,8 @@ export default function DoctorsPage() {
 
   const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
   const [doctorToDelete, setDoctorToDelete] = React.useState<WithId<Doctor> | null>(null);
+  const [isGenerating, startTransition] = useTransition();
+  const [generatingId, setGeneratingId] = React.useState<string | null>(null);
 
   const doctorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -77,11 +93,39 @@ export default function DoctorsPage() {
     return doctorsCollection;
   }, [firestore, cityFilter]);
 
-  const { data: doctors, isLoading, error } = useCollection<Doctor>(doctorsQuery);
+  const presentationsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'presentations');
+  }, [firestore]);
 
-  const getStatusBadge = (status?: string) => {
-    // This is a placeholder as 'status' is not in the Doctor schema.
-    // It can be derived from the associated presentation's 'dirty' flag.
+  const { data: doctors, isLoading: isLoadingDoctors, error: doctorsError } = useCollection<Doctor>(doctorsQuery);
+  const { data: presentations, isLoading: isLoadingPresentations } = useCollection<Presentation>(presentationsQuery);
+  const isLoading = isLoadingDoctors || isLoadingPresentations;
+
+  const enrichedDoctors = React.useMemo((): EnrichedDoctor[] => {
+    if (!doctors) return [];
+    const presentationMap = new Map(presentations?.map(p => [p.doctorId, p]));
+
+    return doctors.map(doctor => {
+        const presentation = presentationMap.get(doctor.id);
+        let status: EnrichedDoctor['presentationStatus'];
+
+        if (generatingId === doctor.id) {
+            status = 'generating';
+        } else if (presentation?.error) {
+            status = 'error';
+        } else if (presentation?.dirty) {
+            status = 'pending';
+        } else if (presentation?.pptUrl) {
+            status = 'ready';
+        }
+
+        return { ...doctor, presentationStatus: status };
+    });
+}, [doctors, presentations, generatingId]);
+
+
+  const getStatusBadge = (status?: EnrichedDoctor['presentationStatus']) => {
     switch (status) {
       case 'ready':
         return <Badge variant="default">Ready</Badge>;
@@ -89,51 +133,73 @@ export default function DoctorsPage() {
         return <Badge variant="secondary">Pending</Badge>;
       case 'error':
         return <Badge variant="destructive">Error</Badge>;
+      case 'generating':
+        return <Badge variant="default" className="bg-blue-600">Generating...</Badge>;
       default:
-        return <Badge variant="outline">Unknown</Badge>;
+        return <Badge variant="outline">Not Generated</Badge>;
     }
   };
 
   /**
-   * Creates or updates a presentation document when a doctor's slides change.
-   * This flags the presentation as 'dirty' to trigger regeneration.
+   * Generates a PPT and then creates or updates the corresponding presentation document.
    */
-  const upsertPresentation = async (doctorId: string, city: string) => {
-      if (!firestore || !adminUser) return;
-      const presentationsRef = collection(firestore, 'presentations');
-      const q = query(presentationsRef, where('doctorId', '==', doctorId));
-      
-      try {
-          const snapshot = await getDocs(q);
-          const presentationData = {
-              doctorId,
-              city,
-              updatedAt: serverTimestamp(),
-              updatedBy: adminUser.uid,
-              dirty: true
-          };
+  const generateAndUpsertPresentation = async (doctorId: string, city: string, selectedSlides: number[]) => {
+      if (!firestore || !adminUser) {
+        toast({ variant: 'destructive', title: 'Error', description: 'User or database not available.' });
+        return;
+      }
+       if (selectedSlides.length === 0) {
+        toast({ variant: 'destructive', title: 'No Slides Selected', description: 'Cannot generate a presentation with no slides.' });
+        return;
+      }
 
-          if (snapshot.empty) {
-              // Create a new presentation document
-              await addDoc(presentationsRef, presentationData).catch(err => {
-                 const contextualError = new FirestorePermissionError({ operation: 'create', path: presentationsRef.path, requestResourceData: presentationData });
-                 errorEmitter.emit('permission-error', contextualError);
-                 throw err;
-              });
-              toast({ title: 'Presentation Created', description: 'A new presentation record has been created and marked for generation.' });
-          } else {
-              // Update the existing presentation document
-              const existingDocRef = snapshot.docs[0].ref;
-              await updateDoc(existingDocRef, presentationData).catch(err => {
-                const contextualError = new FirestorePermissionError({ operation: 'update', path: existingDocRef.path, requestResourceData: presentationData });
-                errorEmitter.emit('permission-error', contextualError);
-                throw err;
-              });
-              toast({ title: 'Presentation Updated', description: 'Presentation has been marked for regeneration.' });
-          }
-      } catch(err) {
-        console.error("Error upserting presentation:", err);
-        toast({ variant: 'destructive', title: 'Presentation Error', description: 'Could not create or update the presentation record.' });
+      setGeneratingId(doctorId);
+
+      try {
+        const slideUrls = selectedSlides
+            .map(slideNum => allSlides.find(s => s.number === slideNum)?.url)
+            .filter((url): url is string => !!url);
+        
+        if (slideUrls.length !== selectedSlides.length) {
+          throw new Error('Some selected slide numbers do not have a corresponding slide URL.');
+        }
+
+        const result = await autoGeneratePPT({ doctorId, slideUrls });
+
+        const presentationsRef = collection(firestore, 'presentations');
+        const q = query(presentationsRef, where('doctorId', '==', doctorId));
+        const snapshot = await getDocs(q);
+
+        const presentationData = {
+            doctorId,
+            city,
+            pptUrl: result.pptUrl,
+            updatedAt: serverTimestamp(),
+            updatedBy: adminUser.uid,
+            dirty: false, // Presentation is fresh
+            error: null,
+        };
+
+        if (snapshot.empty) {
+            await addDoc(presentationsRef, presentationData);
+        } else {
+            const existingDocRef = snapshot.docs[0].ref;
+            await updateDoc(existingDocRef, presentationData);
+        }
+        toast({ title: 'Presentation Generated', description: `Presentation for the doctor is ready for download.` });
+
+      } catch (err: any) {
+        console.error("Error during presentation generation/upsert:", err);
+        toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.' });
+        // Optionally update the presentation doc with an error state
+        const presentationsRef = collection(firestore, 'presentations');
+        const q = query(presentationsRef, where('doctorId', '==', doctorId));
+        const snapshot = await getDocs(q);
+        if (!snapshot.empty) {
+            await updateDoc(snapshot.docs[0].ref, { error: err.message, dirty: false });
+        }
+      } finally {
+        setGeneratingId(null);
       }
   }
 
@@ -141,62 +207,69 @@ export default function DoctorsPage() {
   const handleDoctorAdded = async (newDoctor: Omit<Doctor, 'status'>) => {
     if (!firestore) return;
     const doctorsCollection = collection(firestore, 'doctors');
-    try {
-        const docRef = await addDoc(doctorsCollection, newDoctor).catch(err => {
-            const contextualError = new FirestorePermissionError({
-                operation: 'create',
-                path: doctorsCollection.path,
-                requestResourceData: newDoctor
+
+    startTransition(async () => {
+        try {
+            const docRef = await addDoc(doctorsCollection, newDoctor).catch(err => {
+                const contextualError = new FirestorePermissionError({
+                    operation: 'create',
+                    path: doctorsCollection.path,
+                    requestResourceData: newDoctor
+                });
+                errorEmitter.emit('permission-error', contextualError);
+                throw err; 
             });
-            errorEmitter.emit('permission-error', contextualError);
-            throw err; // re-throw to be caught by outer catch
-        });
-        toast({
-            title: "Doctor Added",
-            description: `${newDoctor.name} has been successfully added.`,
-        });
-        // Now create the corresponding presentation record
-        await upsertPresentation(docRef.id, newDoctor.city);
-    } catch(err) {
-        console.error("Error adding doctor:", err);
-        toast({
-            variant: "destructive",
-            title: "Failed to Add Doctor",
-            description: "Could not save the new doctor. Please check the console for details."
-        });
-    }
+            toast({
+                title: "Doctor Added",
+                description: `${newDoctor.name} has been successfully added. Generating presentation...`,
+            });
+            // Now generate the presentation immediately
+            await generateAndUpsertPresentation(docRef.id, newDoctor.city, newDoctor.selectedSlides);
+
+        } catch(err) {
+            console.error("Error adding doctor:", err);
+            toast({
+                variant: "destructive",
+                title: "Failed to Add Doctor",
+                description: "Could not save the new doctor. Please check the console for details."
+            });
+        }
+    });
   };
   
   const handleEditSlidesSave = async (slides: number[]) => {
     if (!editDoctor || !firestore) return;
     const doctorRef = doc(firestore, 'doctors', editDoctor.id);
     const updatedData = { selectedSlides: slides };
-    try {
-        await updateDoc(doctorRef, updatedData).catch(err => {
-             const contextualError = new FirestorePermissionError({
-                operation: 'update',
-                path: doctorRef.path,
-                requestResourceData: updatedData
+    
+    startTransition(async () => {
+        try {
+            await updateDoc(doctorRef, updatedData).catch(err => {
+                const contextualError = new FirestorePermissionError({
+                    operation: 'update',
+                    path: doctorRef.path,
+                    requestResourceData: updatedData
+                });
+                errorEmitter.emit('permission-error', contextualError);
+                throw err;
             });
-            errorEmitter.emit('permission-error', contextualError);
-            throw err;
-        });
-        toast({
-            title: "Slides Updated",
-            description: `Slides for ${editDoctor.name} have been updated.`,
-        });
-         // Now update the corresponding presentation record
-        await upsertPresentation(editDoctor.id, editDoctor.city);
-    } catch (err) {
-        console.error("Error updating slides:", err);
-        toast({
-            variant: "destructive",
-            title: "Failed to Update Slides",
-            description: "Could not save slide changes. Please check the console for details."
-        });
-    } finally {
-        setEditDoctor(null);
-    }
+            toast({
+                title: "Slides Updated",
+                description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
+            });
+            // Now regenerate the presentation immediately
+            await generateAndUpsertPresentation(editDoctor.id, editDoctor.city, slides);
+        } catch (err) {
+            console.error("Error updating slides:", err);
+            toast({
+                variant: "destructive",
+                title: "Failed to Update Slides",
+                description: "Could not save slide changes. Please check the console for details."
+            });
+        } finally {
+            setEditDoctor(null);
+        }
+    });
   }
 
   const handleDeleteDoctor = async () => {
@@ -204,26 +277,21 @@ export default function DoctorsPage() {
     
     const batch = writeBatch(firestore);
 
-    // 1. Reference to the doctor document
     const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
     
-    // 2. Find and reference the associated presentation document
     const presentationsRef = collection(firestore, 'presentations');
     const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
 
     try {
-      // Find the presentation to delete
       const snapshot = await getDocs(q);
       if (!snapshot.empty) {
         const presentationDocRef = snapshot.docs[0].ref;
-        batch.delete(presentationDocRef); // Add presentation deletion to batch
+        batch.delete(presentationDocRef); 
       }
 
-      batch.delete(doctorRef); // Add doctor deletion to batch
+      batch.delete(doctorRef); 
 
-      // 3. Commit the batch
       await batch.commit().catch(err => {
-        // This simplified error handling is for the batch operation.
         const contextualError = new FirestorePermissionError({
             operation: 'delete',
             path: doctorRef.path,
@@ -268,8 +336,8 @@ export default function DoctorsPage() {
           onDoctorAdded={handleDoctorAdded}
           defaultCity={cityFilter || undefined}
           triggerButton={
-            <Button>
-              <PlusCircle className="mr-2 h-4 w-4" />
+            <Button disabled={isGenerating}>
+              {isGenerating ? <Loader className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
               Add Doctor
             </Button>
           }
@@ -285,7 +353,7 @@ export default function DoctorsPage() {
                     <Loader className="h-8 w-8 animate-spin text-primary" />
                     <p className="ml-4 text-muted-foreground">Loading doctors...</p>
                 </div>
-            ) : error ? (
+            ) : doctorsError ? (
                 <div className="py-8 text-center text-destructive">
                     Failed to load doctors. This may be a security rule issue. Check the console.
                 </div>
@@ -296,33 +364,34 @@ export default function DoctorsPage() {
                 <TableHead>Doctor Name</TableHead>
                 <TableHead>City</TableHead>
                 <TableHead>Assigned Slides</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>Presentation Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {doctors && doctors.length > 0 ? doctors.map((doctor) => (
-                <TableRow key={doctor.id}>
+              {enrichedDoctors && enrichedDoctors.length > 0 ? enrichedDoctors.map((doctor) => (
+                <TableRow key={doctor.id} className={generatingId === doctor.id ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
                   <TableCell>{doctor.selectedSlides.join(', ')}</TableCell>
-                  <TableCell>{getStatusBadge(doctor.status)}</TableCell>
+                  <TableCell>{getStatusBadge(doctor.presentationStatus)}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
+                        <Button variant="ghost" className="h-8 w-8 p-0" disabled={isGenerating}>
                           <span className="sr-only">Open menu</span>
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)}>
+                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)} disabled={generatingId === doctor.id}>
                           <Edit className="mr-2 h-4 w-4" /> Edit Slides
                         </DropdownMenuItem>
                         <DropdownMenuItem 
                             className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
                             onClick={() => setDoctorToDelete(doctor)}
+                            disabled={generatingId === doctor.id}
                         >
                           <Trash2 className="mr-2 h-4 w-4" /> Delete Doctor
                         </DropdownMenuItem>
@@ -347,7 +416,7 @@ export default function DoctorsPage() {
       <Dialog open={!!editDoctor} onOpenChange={(open) => !open && setEditDoctor(null)}>
         <DialogContent className="max-w-2xl">
           {editDoctor && (
-             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} />
+             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isGenerating} />
           )}
         </DialogContent>
       </Dialog>
@@ -370,5 +439,3 @@ export default function DoctorsPage() {
     </div>
   );
 }
-
-    
