@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useState } from 'react';
 import {
   SidebarProvider,
   Sidebar,
@@ -25,12 +26,21 @@ import {
   GalleryThumbnails,
   Loader,
   ShieldCheck,
+  KeyRound,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useAuth } from '@/firebase';
-import { useEffect } from 'react';
+import { PasswordResetDialog } from './PasswordResetDialog';
 
 const navItems = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -41,33 +51,17 @@ const navItems = [
   { href: '/admin/presentations', icon: Presentation, label: 'Presentations' },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
-  const { user, role, isUserLoading } = useUser();
+  const { user, isUserLoading } = useUser();
+  const [isPasswordResetOpen, setIsPasswordResetOpen] = useState(false);
   const adminAvatar = PlaceHolderImages.find((img) => img.id === 'admin-avatar');
-
-  // useEffect(() => {
-  //   if (!isUserLoading && (!user || role !== 'admin')) {
-  //     router.push('/admin-login');
-  //   }
-  // }, [user, role, isUserLoading, router]);
-
-  // if (isUserLoading || !user) { // || role !== 'admin') {
-  //   return (
-  //     <div className="flex h-screen items-center justify-center">
-  //       <Loader className="h-12 w-12 animate-spin text-primary" />
-  //     </div>
-  //   );
-  // }
-  
-  const handleLogout = () => {
-    if (auth) {
-      auth.signOut();
-    }
-    router.push('/');
-  };
 
   if (isUserLoading || !user) {
     return (
@@ -76,6 +70,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </div>
     );
   }
+
+  const handleLogout = () => {
+    if (auth) {
+      auth.signOut();
+    }
+    router.push('/');
+  };
 
   return (
     <SidebarProvider>
@@ -103,24 +104,42 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
-          <div className="flex items-center gap-3">
-            <Avatar>
-              <AvatarImage
-                src={adminAvatar?.imageUrl}
-                data-ai-hint={adminAvatar?.imageHint}
-              />
-              <AvatarFallback>AD</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold">{user.displayName || 'Admin User'}</span>
-              <span className="text-xs text-muted-foreground">
-                {user.email}
-              </span>
-            </div>
-            <Button variant="ghost" size="icon" className="ml-auto" onClick={handleLogout}>
-              <LogOut className="h-5 w-5" />
-            </Button>
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="flex h-auto w-full items-center justify-start gap-3 px-3 py-2"
+              >
+                <Avatar>
+                  <AvatarImage
+                    src={adminAvatar?.imageUrl}
+                    data-ai-hint={adminAvatar?.imageHint}
+                  />
+                  <AvatarFallback>AD</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col items-start text-left">
+                  <span className="text-sm font-semibold">
+                    {user.displayName || 'Admin User'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {user.email}
+                  </span>
+                </div>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="w-56">
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setIsPasswordResetOpen(true)}>
+                <KeyRound className="mr-2 h-4 w-4" />
+                <span>Change Password</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={handleLogout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
@@ -133,6 +152,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
         <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
       </SidebarInset>
+      
+      <PasswordResetDialog open={isPasswordResetOpen} onOpenChange={setIsPasswordResetOpen} userEmail={user.email || ''} />
+
     </SidebarProvider>
   );
 }
