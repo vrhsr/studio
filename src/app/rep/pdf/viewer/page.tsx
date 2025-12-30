@@ -2,15 +2,18 @@
 'use client';
 
 import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader, Expand, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
-import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-// Set up the worker source to point to the local copy
-GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+// ✅ Correct PDF.js imports
+import * as pdfjsLib from 'pdfjs-dist/build/pdf';
+
+import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
+
+// ❗ Set worker - only once
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
 
 
 function PDFError({ message }: { message: string }) {
@@ -62,28 +65,30 @@ function PDFPresentation() {
         setError(`Failed to render page ${pageNumber}.`);
     }
   }, [pdfDoc]);
-
+  
   useEffect(() => {
     if (!pdfUrl) {
-        setError("No PDF URL was provided.");
+        setError("No PDF URL provided.");
         setIsLoading(false);
         return;
     }
-    
-    const loadingTask = getDocument(pdfUrl);
+
+    const loadingTask = pdfjsLib.getDocument({ url: pdfUrl, withCredentials: false });
+
     loadingTask.promise.then(
-      (doc) => {
+      (doc: PDFDocumentProxy) => {
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
         setIsLoading(false);
       },
       (reason) => {
-        console.error(`Error loading PDF: ${reason}`);
+        console.error("PDF load error:", reason);
         setError("Failed to load the PDF file. It might be corrupted or inaccessible.");
         setIsLoading(false);
       }
     );
   }, [pdfUrl]);
+
 
   useEffect(() => {
     if (pdfDoc) {
@@ -128,7 +133,7 @@ function PDFPresentation() {
         document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
 
-  }, [isPresenting, totalPages, currentPage]);
+  }, [isPresenting, totalPages, currentPage, goToNextPage, goToPrevPage]);
 
 
   if (isLoading) {
