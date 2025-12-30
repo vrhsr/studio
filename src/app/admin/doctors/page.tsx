@@ -106,7 +106,7 @@ export default function DoctorsPage() {
   const { data: presentations, isLoading: isLoadingPresentations, forceRefetch: refetchPresentations } = useCollection<Presentation>(presentationsQuery);
 
   const isLoading = isLoadingDoctors || isLoadingPresentations;
-  const isBusy = isTransitioning || generatingId;
+  const isBusy = isTransitioning || !!generatingId;
 
   const handleGeneration = async (doctorId: string, doctorName: string, city: string, selectedSlides: number[]) => {
       if (!adminUser) {
@@ -417,7 +417,7 @@ export default function DoctorsPage() {
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleDeleteDoctor} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
             </AlertDialogFooter>
-        AlertDialogContent>
+        </AlertDialogContent>
       </AlertDialog>
     </div>
   );
