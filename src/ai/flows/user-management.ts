@@ -72,15 +72,20 @@ const setUserRoleFlow = ai.defineFlow(
       const userRecord = await adminAuth.getUser(uid);
       const currentClaims = userRecord.customClaims || {};
 
-      // Set the new role claim in Auth
-      await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role });
+      const newClaims = { ...currentClaims, role };
+      
+      // If role is changing to admin, we remove city from claims
+      if (role === 'admin') {
+        delete newClaims.city;
+      }
+      
+      // Set the new claims in Auth
+      await adminAuth.setCustomUserClaims(uid, newClaims);
       
       // Update the user's document in Firestore
       const updateData: {role: 'admin' | 'rep', city?: any} = { role };
       if (role === 'admin') {
-        // If role is changing to admin, we remove city from claims and firestore
-        delete currentClaims.city;
-        await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role });
+        // If role is admin, remove the city field from Firestore as well.
         updateData.city = adminFirestore.FieldValue.delete();
       }
       await adminFirestore.collection('users').doc(uid).set(updateData, { merge: true });
@@ -92,7 +97,7 @@ const setUserRoleFlow = ai.defineFlow(
       return { success: true };
     } catch (error: any) {
       console.error('Error setting custom claim:', error);
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
+       if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to set user role: ${error.message}`);
@@ -132,7 +137,7 @@ const setUserCityFlow = ai.defineFlow(
       return { success: true };
     } catch (error: any) {
       console.error('Error setting city claim:', error);
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
+       if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to set city: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to set user city: ${error.message}`);
@@ -183,7 +188,7 @@ const listAllUsersFlow = ai.defineFlow(
     } catch (error: any)
     {
       console.error('Error listing users:', error);
-      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
+      if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to list users: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment has the necessary IAM roles.');
       }
       throw new Error(`Failed to list users: ${error.message}`);
@@ -239,7 +244,7 @@ const createUserFlow = ai.defineFlow(
       if (error.code === 'auth/email-already-exists') {
         throw new Error('A user with this email address already exists.');
       }
-      if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
+      if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
         throw new Error('Failed to create user: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
       }
       throw new Error(`Failed to create user: ${error.message}`);
@@ -285,7 +290,7 @@ const deleteUserFlow = ai.defineFlow(
             throw new Error(`Failed to delete user: ${dbError.message}`);
         }
       }
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
+       if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
           throw new Error('Failed to delete user: The backend is not authenticated or lacks permissions. Ensure your server environment has valid Google Application Credentials.');
       }
       throw new Error(`Failed to delete user: ${error.message}`);
