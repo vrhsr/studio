@@ -39,6 +39,7 @@ const autoGeneratePPTFlow = ai.defineFlow(
     try {
       // 1. Create a new presentation
       const pres = new pptxgen();
+      pres.layout = '16x9'; // Set the presentation layout to 16:9 widescreen
       
       // 2. Fetch each image and add it to the presentation
       for (const url of slideUrls) {
@@ -68,7 +69,7 @@ const autoGeneratePPTFlow = ai.defineFlow(
         }
       }
 
-      // 3. Generate the PPTX file as a blob/buffer
+      // 3. Generate the PPTX file as a blob
       const pptxBlob = await pres.write({ outputType: 'blob' }) as Blob;
       console.log('PPTX blob generated successfully.');
       
