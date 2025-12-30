@@ -78,14 +78,11 @@ export const setUserRole = async (uid: string, role: 'admin' | 'rep') => {
   const newClaims = {
       ...claims,
       role: role,
-      // If we demote an admin to a rep, we need to ensure they have a city.
-      // But we don't know which city to assign here. The UI should handle this.
-      // For now, we leave the city as is. Admins have city: null.
       city: role === 'admin' ? null : claims?.city,
   };
 
   await adminAuth.setCustomUserClaims(uid, newClaims);
-  await adminFirestore.collection('users').doc(uid).update({ role: role, city: newClaims.city });
+  await adminFirestore.collection('users').doc(uid).update({ role: role, city: newClaims.city || null });
   await adminAuth.revokeRefreshTokens(uid);
   console.log(`Set role '${role}' for user ${uid}`);
   return { success: true };
