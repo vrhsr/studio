@@ -60,7 +60,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
     }
     setIsSubmitting(true);
     try {
-      await createUser({
+      const result = await createUser({
         name,
         email,
         phone,
@@ -69,7 +69,15 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
       });
       toast({
         title: 'Representative Created',
-        description: `${name} has been added and an invitation will be sent. They must use the "forgot password" feature to set their password.`,
+        description: (
+          <div>
+            <p>{name} has been added. Their temporary password is:</p>
+            <p className="font-mono text-sm bg-muted text-foreground p-2 rounded-md my-2">
+              {result.temporaryPassword}
+            </p>
+            <p>They should change this after their first login.</p>
+          </div>
+        )
       });
       onRepAdded();
       setIsDialogOpen(false); // Close the dialog
@@ -99,8 +107,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
           <DialogTitle>Add New Representative</DialogTitle>
           <DialogDescription>
             Enter the details for the new representative. Their account will be
-            created and they will need to set their password via the "forgot
-            password" link on the login page.
+            created with a temporary password.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">

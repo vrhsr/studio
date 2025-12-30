@@ -44,6 +44,12 @@ const CreateUserInputSchema = z.object({
 });
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 
+const CreateUserOutputSchema = z.object({
+    uid: z.string(),
+    temporaryPassword: z.string(),
+});
+export type CreateUserOutput = z.infer<typeof CreateUserOutputSchema>;
+
 /**
  * A secure flow to set a custom role on a Firebase user.
  * This should be protected and only accessible by admins.
@@ -181,13 +187,12 @@ const createUserFlow = ai.defineFlow(
   {
     name: 'createUserFlow',
     inputSchema: CreateUserInputSchema,
-    outputSchema: z.object({ uid: z.string() }),
+    outputSchema: CreateUserOutputSchema,
   },
   async ({ email, name, phone, city, role }) => {
     try {
       // 1. Create the user in Firebase Auth
       // A temporary, secure random password is created for the user.
-      // They will need to use the "Forgot Password" flow to set their own.
       const temporaryPassword = Math.random().toString(36).slice(-8);
       const userRecord = await adminAuth.createUser({
         email,
@@ -210,13 +215,9 @@ const createUserFlow = ai.defineFlow(
       });
 
       console.log(`Successfully created user ${uid} with role '${role}' and city '${city}'`);
-      
-      // In a real app, you would now trigger an email to the user.
-      // e.g., using a service like SendGrid, to inform them their account is ready
-      // and they should use the "forgot password" link to set their password.
       console.log(`User ${email} created with temporary password: ${temporaryPassword}. They should reset it.`);
 
-      return { uid };
+      return { uid, temporaryPassword };
     } catch (error: any) {
       console.error('Error creating new user:', error);
       if (error.code === 'auth/email-already-exists') {
@@ -230,7 +231,7 @@ const createUserFlow = ai.defineFlow(
   }
 );
 
-export async function createUser(input: CreateUserInput): Promise<{uid: string}> {
+export async function createUser(input: CreateUserInput): Promise<CreateUserOutput> {
   return createUserFlow(input);
 }
 
