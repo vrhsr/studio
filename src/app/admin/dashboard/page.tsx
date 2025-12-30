@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -29,52 +30,29 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
-import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection } from 'firebase/firestore';
+import { useCollection, WithId } from '@/firebase/firestore/use-collection';
+import { collection, query, where, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
+import { sub, startOfDay, endOfDay } from 'date-fns';
 
-// Mock Data based on the provided requirements
-const stats = [
-  {
-    title: 'Total Reps',
-    value: '48',
-    icon: Users,
-  },
-  {
-    title: 'Total Doctors',
-    value: '752',
-    icon: HeartPulse,
-  },
-  {
-    title: 'PPTs Generated Today',
-    value: '128',
-    icon: FileText,
-  },
-  {
-    title: 'Pending Requests',
-    value: '12',
-    icon: Mail,
-    variant: 'destructive',
-  },
-  {
-    title: 'Active Cities',
-    value: '4',
-    icon: Building,
-  },
-  {
-    title: 'Errors in 24h',
-    value: '1',
-    icon: AlertCircle,
-    variant: 'destructive',
-  },
-];
+type City = { id: string; name: string };
+type Doctor = { id: string; city: string };
+type User = { id: string; role: 'admin' | 'rep' };
+type Request = { id: string; status: 'pending' | 'approved' | 'rejected' };
+type Presentation = {
+  id: string;
+  city: string;
+  updatedAt: Timestamp;
+  error?: string | null;
+  dirty: boolean;
+};
 
 const recentActivity = [
   {
     by: 'Admin',
-    action: 'Generated PPT for Dr. Senthil - Salem',
+    action: 'Generated PDF for Dr. Senthil - Salem',
     time: '2m ago',
   },
   {
@@ -84,7 +62,7 @@ const recentActivity = [
   },
   {
     by: 'System',
-    action: 'Auto-regenerated PPT for a Dharmapuri doctor',
+    action: 'Auto-regenerated PDF for a Dharmapuri doctor',
     time: '45m ago',
   },
   {
@@ -94,58 +72,138 @@ const recentActivity = [
   },
 ];
 
-const doctorStatusByCity = [
-  {
-    city: 'Hosur',
-    updated: 12,
-    pending: 2,
-    error: 0,
-  },
-  {
-    city: 'Dharmapuri',
-    updated: 7,
-    pending: 0,
-    error: 1,
-  },
-  {
-    city: 'Salem',
-    updated: 15,
-    pending: 0,
-    error: 0,
-  },
-  {
-    city: 'Kallakurichi',
-    updated: 6,
-    pending: 3,
-    error: 0,
-  },
-];
-
-type City = { id: string, name: string };
-
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
+
+  const usersCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'users') : null),
+    [firestore]
+  );
+  const doctorsCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'doctors') : null),
+    [firestore]
+  );
+  const presentationsCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'presentations') : null),
+    [firestore]
+  );
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
     [firestore]
   );
-  const { data: cities, isLoading: isLoadingCities } = useCollection<City>(citiesCollection);
+  const requestsCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'requests') : null),
+    [firestore]
+  );
+
+  const { data: users, isLoading: isLoadingUsers } =
+    useCollection<User>(usersCollection);
+  const { data: doctors, isLoading: isLoadingDoctors } =
+    useCollection<Doctor>(doctorsCollection);
+  const { data: presentations, isLoading: isLoadingPresentations } =
+    useCollection<Presentation>(presentationsCollection);
+  const { data: cities, isLoading: isLoadingCities } =
+    useCollection<City>(citiesCollection);
+  const { data: requests, isLoading: isLoadingRequests } =
+    useCollection<Request>(requestsCollection);
+
+  const isLoading =
+    isLoadingUsers ||
+    isLoadingDoctors ||
+    isLoadingPresentations ||
+    isLoadingCities ||
+    isLoadingRequests;
+
+  const stats = useMemo(() => {
+    const now = new Date();
+    const twentyFourHoursAgo = sub(now, { hours: 24 });
+
+    const recentPresentations =
+      presentations?.filter(
+        (p) => p.updatedAt.toDate() > twentyFourHoursAgo
+      ) || [];
+
+    return [
+      {
+        title: 'Total Reps',
+        value: users?.filter((u) => u.role === 'rep').length || 0,
+        icon: Users,
+      },
+      {
+        title: 'Total Doctors',
+        value: doctors?.length || 0,
+        icon: HeartPulse,
+      },
+      {
+        title: 'PDFs Generated Today',
+        value:
+          presentations?.filter(
+            (p) => p.updatedAt.toDate() >= startOfDay(now)
+          ).length || 0,
+        icon: FileText,
+      },
+      {
+        title: 'Pending Requests',
+        value: requests?.filter((r) => r.status === 'pending').length || 0,
+        icon: Mail,
+        variant: 'destructive',
+      },
+      {
+        title: 'Active Cities',
+        value: cities?.length || 0,
+        icon: Building,
+      },
+      {
+        title: 'Errors in 24h',
+        value: recentPresentations.filter((p) => !!p.error).length || 0,
+        icon: AlertCircle,
+        variant: 'destructive',
+      },
+    ];
+  }, [users, doctors, presentations, cities, requests]);
+
+  const doctorStatusByCity = useMemo(() => {
+    if (!cities || !presentations) return [];
+    
+    return cities.map(city => {
+        const cityPresentations = presentations.filter(p => p.city === city.name);
+        const updated = cityPresentations.filter(p => !p.dirty && !p.error).length;
+        const pending = cityPresentations.filter(p => p.dirty).length;
+        const error = cityPresentations.filter(p => !!p.error).length;
+        
+        return { city: city.name, updated, pending, error };
+    });
+
+  }, [cities, presentations]);
 
   const handleRepAdded = () => {
     // Here you would typically re-fetch data or update state
-    console.log("A new representative has been added from the dashboard.");
+    console.log('A new representative has been added from the dashboard.');
   };
 
   const handleDoctorAdded = () => {
     // Here you would typically re-fetch data or update state
-    console.log("A new doctor has been added from the dashboard.");
-  }
+    console.log('A new doctor has been added from the dashboard.');
+  };
 
-  const getStatusBadge = (status: { updated: number, pending: number, error: number }) => {
+  const getStatusBadge = (status: {
+    updated: number;
+    pending: number;
+    error: number;
+  }) => {
     if (status.error > 0) return <Badge variant="destructive">Error</Badge>;
     if (status.pending > 0) return <Badge variant="secondary">Pending</Badge>;
     return <Badge>Ready</Badge>;
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center">
+        <Loader className="h-8 w-8 animate-spin" />
+         <p className="ml-4 text-muted-foreground">Loading dashboard data...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -154,30 +212,40 @@ export default function AdminDashboardPage() {
           Dashboard
         </h1>
         <div className="flex flex-col gap-2 md:flex-row">
-            <AddDoctorDialog onDoctorAdded={handleDoctorAdded} triggerButton={
-              <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
-            } />
-            <AddRepDialog 
-              cities={cities || []}
-              isLoadingCities={isLoadingCities}
-              onRepAdded={handleRepAdded} 
-              triggerButton={
-                <Button><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
-              } />
-            <Button asChild>
-              <Link href="/admin/slides">
-                <UploadCloud className="mr-2 h-4 w-4" /> Upload Slide
-              </Link>
-            </Button>
+          <AddDoctorDialog
+            onDoctorAdded={handleDoctorAdded}
+            triggerButton={
+              <Button variant="outline">
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Doctor
+              </Button>
+            }
+          />
+          <AddRepDialog
+            cities={cities || []}
+            isLoadingCities={isLoadingCities}
+            onRepAdded={handleRepAdded}
+            triggerButton={
+              <Button>
+                <Users className="mr-2 h-4 w-4" /> Add Rep
+              </Button>
+            }
+          />
+          <Button asChild>
+            <Link href="/admin/slides">
+              <UploadCloud className="mr-2 h-4 w-4" /> Upload Slide
+            </Link>
+          </Button>
         </div>
       </div>
-      
+
       {/* System Status Summary */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {stats.map((stat) => (
           <Card key={stat.title}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                {stat.title}
+              </CardTitle>
               <stat.icon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -195,21 +263,25 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             <Table>
-                <TableBody>
-                    {recentActivity.map((activity, index) => (
-                        <TableRow key={index}>
-                            <TableCell>
-                                <div className="font-medium">{activity.action}</div>
-                                <div className="text-sm text-muted-foreground">{activity.by}</div>
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">{activity.time}</TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
+              <TableBody>
+                {recentActivity.map((activity, index) => (
+                  <TableRow key={index}>
+                    <TableCell>
+                      <div className="font-medium">{activity.action}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {activity.by}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground">
+                      {activity.time}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
             </Table>
           </CardContent>
         </Card>
-        
+
         {/* Doctor Overview Widget */}
         <Card>
           <CardHeader>
@@ -237,9 +309,7 @@ export default function AdminDashboardPage() {
                     >
                       {city.error}
                     </TableCell>
-                    <TableCell>
-                      {getStatusBadge(city)}
-                    </TableCell>
+                    <TableCell>{getStatusBadge(city)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -250,3 +320,5 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+
+    
