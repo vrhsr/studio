@@ -29,10 +29,12 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Loader } from 'lucide-react';
+import { WithId } from '@/firebase/firestore/use-collection';
+
 
 interface AddDoctorDialogProps {
   defaultCity?: string;
-  onDoctorAdded: (doctor: Omit<Doctor, 'id' | 'status'>) => void;
+  onDoctorAdded: (doctor: Omit<Doctor, 'status'>) => void;
   triggerButton: React.ReactNode;
 }
 
@@ -41,7 +43,7 @@ function DoctorForm({
   onSave,
   defaultCity,
 }: {
-  doctor?: Partial<Doctor>;
+  doctor?: Partial<WithId<Doctor>>;
   onSave: (details: { name: string; city: string }) => void;
   defaultCity?: string;
 }) {
@@ -84,18 +86,21 @@ function DoctorForm({
           <Select
             value={city}
             onValueChange={setCity}
-            disabled={!!defaultCity}
+            disabled={!!defaultCity || isLoadingCities}
           >
             <SelectTrigger id="city">
               <SelectValue placeholder="Select a city" />
             </SelectTrigger>
             <SelectContent>
-              {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
-              {cities?.map((c) => (
-                <SelectItem key={c.id} value={c.name}>
-                  {c.name}
-                </SelectItem>
-              ))}
+              {isLoadingCities ? (
+                 <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>
+              ) : (
+                cities?.map((c) => (
+                  <SelectItem key={c.id} value={c.name}>
+                    {c.name}
+                  </SelectItem>
+                ))
+              )}
             </SelectContent>
           </Select>
         </div>
@@ -116,11 +121,11 @@ export function EditSlidesForm({
   doctor,
   onSave,
 }: {
-  doctor: Partial<Doctor>;
+  doctor: Partial<WithId<Doctor>>;
   onSave: (slides: number[]) => void;
 }) {
   const [selectedSlides, setSelectedSlides] = React.useState(
-    doctor.slides || []
+    doctor.selectedSlides || []
   );
 
   const toggleSlide = (slideNumber: number) => {
@@ -206,7 +211,7 @@ export function AddDoctorDialog({
       onDoctorAdded({
         name: newDoctorDetails.name!,
         city: newDoctorDetails.city!,
-        slides,
+        selectedSlides: slides,
       });
     }
     handleOpenChange(false); // Close dialog
@@ -231,3 +236,5 @@ export function AddDoctorDialog({
     </Dialog>
   );
 }
+
+    

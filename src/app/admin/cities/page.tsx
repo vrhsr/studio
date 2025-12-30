@@ -11,13 +11,15 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { HeartPulse, Users, Loader, PlusCircle, Building } from 'lucide-react';
+import { HeartPulse, Users, Loader, PlusCircle, Building, Trash2 } from 'lucide-react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import {
   collection,
   query,
   where,
   addDoc,
+  deleteDoc,
+  doc,
   CollectionReference,
 } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
@@ -31,12 +33,23 @@ import {
   DialogClose,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type City = { id: string; name: string };
 type Doctor = { id: string; city: string };
@@ -123,6 +136,8 @@ function AddCityDialog({
 
 export default function CitiesPage() {
   const firestore = useFirestore();
+  const { toast } = useToast();
+  const [cityToDelete, setCityToDelete] = useState<City | null>(null);
 
   // Memoize collections to prevent re-renders
   const citiesCollection = useMemoFirebase(
@@ -142,7 +157,7 @@ export default function CitiesPage() {
   );
 
   // Fetch data from collections
-  const { data: cities, isLoading: isLoadingCities, error: citiesError } = useCollection<
+  const { data: cities, isLoading: isLoadingCities, error: citiesError, forceRefetch } = useCollection<
     Omit<City, 'id'>
   >(citiesCollection);
   const { data: doctors, isLoading: isLoadingDoctors } =
@@ -167,6 +182,34 @@ export default function CitiesPage() {
     });
   }, [cities, doctors, reps]);
 
+  const handleDeleteCity = async () => {
+    if (!cityToDelete || !firestore) return;
+    try {
+      const cityRef = doc(firestore, 'cities', cityToDelete.id);
+      deleteDoc(cityRef).catch(error => {
+        const contextualError = new FirestorePermissionError({
+            operation: 'delete',
+            path: cityRef.path,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+      });
+      toast({
+        title: 'City Deleted',
+        description: `"${cityToDelete.name}" has been successfully deleted.`,
+      });
+      forceRefetch(); // Refetch the cities list
+    } catch (error) {
+       console.error('Error deleting city:', error);
+       toast({
+        variant: 'destructive',
+        title: 'Error Deleting City',
+        description: 'An unexpected error occurred. Please check the console.',
+       });
+    } finally {
+        setCityToDelete(null);
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
@@ -187,6 +230,7 @@ export default function CitiesPage() {
   }
 
   return (
+    <TooltipProvider>
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="font-headline text-3xl font-bold tracking-tight">
@@ -214,40 +258,81 @@ export default function CitiesPage() {
           </Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-2">
-            {cityData.map((city) => (
-            <Card key={city.id}>
-                <CardHeader>
-                <CardTitle className="font-headline text-2xl">
-                    {city.name}
-                </CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-4">
-                <div className="flex items-center gap-3 rounded-lg border p-4">
-                    <HeartPulse className="h-8 w-8 text-primary" />
-                    <div>
-                    <p className="text-sm text-muted-foreground">Doctors</p>
-                    <p className="text-2xl font-bold">{city.doctors}</p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-lg border p-4">
-                    <Users className="h-8 w-8 text-primary" />
-                    <div>
-                    <p className="text-sm text-muted-foreground">Reps</p>
-                    <p className="text-2xl font-bold">{city.reps}</p>
-                    </div>
-                </div>
-                </CardContent>
-                <CardFooter className="flex gap-2">
-                <Button asChild>
-                    <Link href={`/admin/doctors?city=${city.name}`}>
-                    Manage Doctors
-                    </Link>
-                </Button>
-                </CardFooter>
-            </Card>
-            ))}
+            {cityData.map((city) => {
+              const isDeletable = city.doctors === 0 && city.reps === 0;
+              return (
+              <Card key={city.id}>
+                  <CardHeader>
+                  <CardTitle className="font-headline text-2xl">
+                      {city.name}
+                  </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-4">
+                  <div className="flex items-center gap-3 rounded-lg border p-4">
+                      <HeartPulse className="h-8 w-8 text-primary" />
+                      <div>
+                      <p className="text-sm text-muted-foreground">Doctors</p>
+                      <p className="text-2xl font-bold">{city.doctors}</p>
+                      </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-lg border p-4">
+                      <Users className="h-8 w-8 text-primary" />
+                      <div>
+                      <p className="text-sm text-muted-foreground">Reps</p>
+                      <p className="text-2xl font-bold">{city.reps}</p>
+                      </div>
+                  </div>
+                  </CardContent>
+                  <CardFooter className="flex justify-between">
+                    <Button asChild>
+                        <Link href={`/admin/doctors?city=${city.name}`}>
+                        Manage Doctors
+                        </Link>
+                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="inline-block"> 
+                          <Button 
+                            variant="destructive" 
+                            size="icon" 
+                            onClick={() => setCityToDelete(city)}
+                            disabled={!isDeletable}
+                            aria-label={`Delete city ${city.name}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TooltipTrigger>
+                      {!isDeletable && (
+                        <TooltipContent>
+                          <p>Cannot delete city with active doctors or reps.</p>
+                        </TooltipContent>
+                      )}
+                    </Tooltip>
+                  </CardFooter>
+              </Card>
+            )})}
         </div>
       )}
+
+      <AlertDialog open={!!cityToDelete} onOpenChange={(open) => !open && setCityToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the city "{cityToDelete?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteCity} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
+    </TooltipProvider>
   );
 }
+
+    

@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -15,16 +16,21 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft } from 'lucide-react';
+import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft, Loader } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
-  DialogClose,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,62 +43,44 @@ import { Badge } from '@/components/ui/badge';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AddDoctorDialog, EditSlidesForm } from './AddDoctorDialog';
+import { useCollection, WithId } from '@/firebase/firestore/use-collection';
+import { collection, query, where, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
-// Mock data, to be replaced with Firestore data
-const initialDoctors = [
-  {
-    id: '1',
-    name: 'Dr. Evelyn Reed',
-    city: 'HOSUR',
-    slides: [1, 5, 8],
-    status: 'ready',
-  },
-  {
-    id: '2',
-    name: 'Dr. Samuel Chen',
-    city: 'DHARMAPURI',
-    slides: [2, 3, 7, 9],
-    status: 'pending',
-  },
-  {
-    id: '3',
-    name: 'Dr. Isabella Vance',
-    city: 'SALEM',
-    slides: [1, 4, 6],
-    status: 'error',
-  },
-  {
-    id: '4',
-    name: 'Dr. Marcus Bell',
-    city: 'HOSUR',
-    slides: [1, 2, 10],
-    status: 'ready',
-  },
-  {
-    id: '5',
-    name: 'Dr. Priya Patel',
-    city: 'KALLAKURICHI',
-    slides: [4, 5, 11],
-    status: 'pending',
-  },
-];
-
-export type Doctor = (typeof initialDoctors)[0];
+export type Doctor = { 
+  name: string;
+  city: string;
+  selectedSlides: number[];
+  status?: 'ready' | 'pending' | 'error'; // status is more of a UI concern based on presentation
+};
 
 
 export default function DoctorsPage() {
   const searchParams = useSearchParams();
   const cityFilter = searchParams.get('city');
+  const firestore = useFirestore();
+  const { toast } = useToast();
 
-  const [doctors, setDoctors] = React.useState(initialDoctors);
-  const [editDoctor, setEditDoctor] = React.useState<Doctor | null>(null);
+  const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
+  const [doctorToDelete, setDoctorToDelete] = React.useState<WithId<Doctor> | null>(null);
 
-  const filteredDoctors = React.useMemo(() => {
-    if (!cityFilter) return doctors;
-    return doctors.filter((doc) => doc.city === cityFilter);
-  }, [doctors, cityFilter]);
+  const doctorsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    const doctorsCollection = collection(firestore, 'doctors');
+    if (cityFilter) {
+      return query(doctorsCollection, where('city', '==', cityFilter));
+    }
+    return doctorsCollection;
+  }, [firestore, cityFilter]);
 
-  const getStatusBadge = (status: string) => {
+  const { data: doctors, isLoading, error } = useCollection<Doctor>(doctorsQuery);
+
+  const getStatusBadge = (status?: string) => {
+    // This is a placeholder as 'status' is not in the Doctor schema.
+    // It can be derived from the associated presentation's 'dirty' flag.
     switch (status) {
       case 'ready':
         return <Badge variant="default">Ready</Badge>;
@@ -105,25 +93,90 @@ export default function DoctorsPage() {
     }
   };
 
-  const handleDoctorAdded = (newDoctor: Omit<Doctor, 'id' | 'status'>) => {
-    const newDoctorWithId: Doctor = {
-      id: (doctors.length + 1).toString(),
-      ...newDoctor,
-      status: 'ready'
-    };
-    setDoctors(prev => [...prev, newDoctorWithId]);
-    // Here you would add the new doctor to your Firestore collection
+  const handleDoctorAdded = async (newDoctor: Omit<Doctor, 'status'>) => {
+    if (!firestore) return;
+    const doctorsCollection = collection(firestore, 'doctors');
+    try {
+        await addDoc(doctorsCollection, newDoctor).catch(err => {
+            const contextualError = new FirestorePermissionError({
+                operation: 'create',
+                path: doctorsCollection.path,
+                requestResourceData: newDoctor
+            });
+            errorEmitter.emit('permission-error', contextualError);
+            throw err; // re-throw to be caught by outer catch
+        });
+        toast({
+            title: "Doctor Added",
+            description: `${newDoctor.name} has been successfully added.`,
+        });
+    } catch(err) {
+        console.error("Error adding doctor:", err);
+        toast({
+            variant: "destructive",
+            title: "Failed to Add Doctor",
+            description: "Could not save the new doctor. Please check the console for details."
+        });
+    }
   };
   
-  const handleEditSlidesSave = (slides: number[]) => {
-    if (editDoctor) {
-        setDoctors(prev => prev.map(doc => 
-            doc.id === editDoctor.id ? { ...doc, slides, status: 'ready' } : doc
-        ));
+  const handleEditSlidesSave = async (slides: number[]) => {
+    if (!editDoctor || !firestore) return;
+    const doctorRef = doc(firestore, 'doctors', editDoctor.id);
+    const updatedData = { selectedSlides: slides };
+    try {
+        await updateDoc(doctorRef, updatedData).catch(err => {
+             const contextualError = new FirestorePermissionError({
+                operation: 'update',
+                path: doctorRef.path,
+                requestResourceData: updatedData
+            });
+            errorEmitter.emit('permission-error', contextualError);
+            throw err;
+        });
+        toast({
+            title: "Slides Updated",
+            description: `Slides for ${editDoctor.name} have been updated.`,
+        });
+    } catch (err) {
+        console.error("Error updating slides:", err);
+        toast({
+            variant: "destructive",
+            title: "Failed to Update Slides",
+            description: "Could not save slide changes. Please check the console for details."
+        });
+    } finally {
+        setEditDoctor(null);
     }
-    // Here you would update the doctor in your Firestore collection
-    setEditDoctor(null);
   }
+
+  const handleDeleteDoctor = async () => {
+    if (!doctorToDelete || !firestore) return;
+    const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
+    try {
+      await deleteDoc(doctorRef).catch(err => {
+        const contextualError = new FirestorePermissionError({
+            operation: 'delete',
+            path: doctorRef.path,
+        });
+        errorEmitter.emit('permission-error', contextualError);
+        throw err;
+      });
+      toast({
+        title: 'Doctor Deleted',
+        description: `${doctorToDelete.name} has been successfully deleted.`,
+      });
+    } catch(err) {
+      console.error("Error deleting doctor:", err);
+      toast({
+        variant: "destructive",
+        title: "Failed to Delete Doctor",
+        description: "Could not delete the doctor. Please check the console."
+      });
+    } finally {
+      setDoctorToDelete(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -156,6 +209,16 @@ export default function DoctorsPage() {
           <CardTitle className="font-headline">Doctors List</CardTitle>
         </CardHeader>
         <CardContent>
+            {isLoading ? (
+                <div className="flex h-64 items-center justify-center">
+                    <Loader className="h-8 w-8 animate-spin text-primary" />
+                    <p className="ml-4 text-muted-foreground">Loading doctors...</p>
+                </div>
+            ) : error ? (
+                <div className="py-8 text-center text-destructive">
+                    Failed to load doctors. This may be a security rule issue. Check the console.
+                </div>
+            ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -167,11 +230,11 @@ export default function DoctorsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredDoctors.map((doctor) => (
+              {doctors && doctors.length > 0 ? doctors.map((doctor) => (
                 <TableRow key={doctor.id}>
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
-                  <TableCell>{doctor.slides.join(', ')}</TableCell>
+                  <TableCell>{doctor.selectedSlides.join(', ')}</TableCell>
                   <TableCell>{getStatusBadge(doctor.status)}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
@@ -186,16 +249,26 @@ export default function DoctorsPage() {
                         <DropdownMenuItem onClick={() => setEditDoctor(doctor)}>
                           <Edit className="mr-2 h-4 w-4" /> Edit Slides
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-red-500 focus:bg-red-500/10 focus:text-red-600">
+                        <DropdownMenuItem 
+                            className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
+                            onClick={() => setDoctorToDelete(doctor)}
+                        >
                           <Trash2 className="mr-2 h-4 w-4" /> Delete Doctor
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
                 </TableRow>
-              ))}
+              )) : (
+                <TableRow>
+                    <TableCell colSpan={5} className="h-24 text-center">
+                        No doctors found.
+                    </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
       
@@ -207,6 +280,24 @@ export default function DoctorsPage() {
           )}
         </DialogContent>
       </Dialog>
+      
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!doctorToDelete} onOpenChange={(open) => !open && setDoctorToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This action will permanently delete the record for <span className="font-bold">{doctorToDelete?.name}</span>. This cannot be undone.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeleteDoctor} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
+
+    
