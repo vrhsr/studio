@@ -84,7 +84,7 @@ service cloud.firestore {
       // Only admins can update (approve/reject) a request.
       allow update: if isAdmin();
       // Admins can list all requests. Reps can list their own requests.
-      allow list: if isAdmin() || (isRep() && request.query.repId == request.auth.uid);
+      allow list: if isAdmin() || isRep();
     }
   }
 }
