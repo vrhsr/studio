@@ -21,6 +21,7 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
 } from 'firebase/auth';
+import { ForgotPasswordDialog } from '@/components/ForgotPasswordDialog';
 
 export default function RepLoginPage() {
   const router = useRouter();
@@ -30,6 +31,7 @@ export default function RepLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
   const [isLoadingPassword, setIsLoadingPassword] = useState(false);
+  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
 
   const handleAuthError = (err: any) => {
     console.error(err);
@@ -101,6 +103,7 @@ export default function RepLoginPage() {
   };
 
   return (
+    <>
     <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-background to-blue-50">
       <Card className="relative w-full max-w-md shadow-2xl">
         <Button
@@ -140,7 +143,17 @@ export default function RepLoginPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                <Button 
+                    type="button"
+                    variant="link" 
+                    className="p-0 h-auto text-xs text-muted-foreground"
+                    onClick={() => setIsForgotPasswordOpen(true)}
+                >
+                    Forgot Password?
+                </Button>
+              </div>
               <Input
                 id="password"
                 type="password"
@@ -183,5 +196,7 @@ export default function RepLoginPage() {
         </CardContent>
       </Card>
     </div>
+    <ForgotPasswordDialog open={isForgotPasswordOpen} onOpenChange={setIsForgotPasswordOpen} />
+    </>
   );
 }
