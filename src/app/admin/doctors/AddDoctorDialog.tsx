@@ -130,9 +130,20 @@ export function EditSlidesForm({
   onSave: (slides: number[]) => void;
   isSaving?: boolean;
 }) {
-  const [selectedSlides, setSelectedSlides] = React.useState(
-    doctor.selectedSlides || []
-  );
+
+  const getDefaultSlides = () => {
+    // If we are editing a doctor that already has slides, use those.
+    if (doctor.selectedSlides && doctor.selectedSlides.length > 0) {
+      return doctor.selectedSlides;
+    }
+    // Otherwise, for a new doctor, default to the first and last slides.
+    const firstSlide = allSlides[0]?.number;
+    const lastSlide = allSlides[allSlides.length - 1]?.number;
+    const defaults = [firstSlide, lastSlide].filter((s): s is number => !!s);
+    return defaults;
+  }
+
+  const [selectedSlides, setSelectedSlides] = React.useState(getDefaultSlides());
 
   const toggleSlide = (slideNumber: number) => {
     setSelectedSlides((prev) =>
@@ -147,7 +158,7 @@ export function EditSlidesForm({
       <DialogHeader>
         <DialogTitle>Assign Slides for {doctor.name}</DialogTitle>
         <DialogDescription>
-          Select the slides to include in the presentation. The presentation will be generated immediately after saving.
+          Select the slides to include in the presentation. The first and last slides are selected by default.
         </DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1 border rounded-md">
