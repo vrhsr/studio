@@ -250,6 +250,11 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), message: z.string() }),
   },
   async (uid) => {
+    if (!uid) {
+        const message = "Bootstrap failed: No user ID was provided.";
+        console.error(message);
+        return { success: false, message };
+    }
     try {
       // Get existing claims to avoid overwriting them.
       const userRecord = await adminAuth.getUser(uid);
