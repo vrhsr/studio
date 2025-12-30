@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -187,7 +186,7 @@ export default function RepDoctorsPage() {
                     </TableCell>
                     <TableCell className="text-right space-x-2">
                       <Button asChild variant="outline" size="sm" disabled={!p.pdfUrl}>
-                        <Link href={`/rep/pdf/viewer?url=${encodeURIComponent(`/api/view-pdf?url=${p.pdfUrl}`)}`} target="_blank">
+                        <Link href={`/rep/pdf/viewer?url=${encodeURIComponent(p.pdfUrl || '')}`} target="_blank">
                           <Eye className="mr-2 h-4 w-4" /> View
                         </Link>
                       </Button>

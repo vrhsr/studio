@@ -34,7 +34,7 @@ function PDFError({ message }: { message: string }) {
 
 function PDFViewer() {
   const searchParams = useSearchParams();
-  const pdfUrl = searchParams.get('url');
+  const pdfUrlFromParams = searchParams.get('url');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -68,13 +68,16 @@ function PDFViewer() {
   }, [pdfDoc]);
   
   useEffect(() => {
-    if (!pdfUrl) {
+    if (!pdfUrlFromParams) {
         setError("No PDF URL provided.");
         setIsLoading(false);
         return;
     }
     
-    const loadingTask = getDocument({ url: pdfUrl, withCredentials: false });
+    // Construct the actual source URL by wrapping the param in our proxy route
+    const actualPdfSrc = `/api/view-pdf?url=${encodeURIComponent(pdfUrlFromParams)}`;
+
+    const loadingTask = getDocument({ url: actualPdfSrc, withCredentials: false });
     
     loadingTask.promise.then(
       (doc: PDFDocumentProxy) => {
@@ -88,7 +91,7 @@ function PDFViewer() {
         setIsLoading(false);
       }
     );
-  }, [pdfUrl]);
+  }, [pdfUrlFromParams]);
 
 
   useEffect(() => {
