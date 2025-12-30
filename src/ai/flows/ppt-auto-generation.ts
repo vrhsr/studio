@@ -11,6 +11,9 @@ import PptxGenJS from 'pptxgenjs';
 import { adminStorage } from '@/lib/firebaseAdmin';
 import { v4 as uuidv4 } from 'uuid';
 import fetch from 'node-fetch';
+import https from 'https';
+
+const httpsAgent = new https.Agent({ keepAlive: true });
 
 const AutoGeneratePPTInputSchema = z.object({
   doctorId: z.string().describe('The ID of the doctor to generate the PPT for.'),
@@ -45,17 +48,16 @@ const autoGeneratePPTFlow = ai.defineFlow(
       for (const url of slideUrls) {
         try {
           console.log(`Fetching image: ${url}`);
-          const response = await fetch(url);
+          const response = await fetch(url, { agent: httpsAgent });
           if (!response.ok) {
-            throw new Error(`Failed to fetch image ${url}: ${response.statusText}`);
+            throw new Error(`Failed to fetch image ${url}: ${response.status} ${response.statusText}`);
           }
-          const imageBuffer = await response.arrayBuffer();
-          // Convert ArrayBuffer to base64 string for pptxgenjs
-          const imageBase64 = Buffer.from(imageBuffer).toString('base64');
+          const imageArrayBuffer = await response.arrayBuffer();
+          const imageBuffer = Buffer.from(imageArrayBuffer);
 
           const slide = pres.addSlide();
           slide.addImage({
-            data: `data:image/jpeg;base64,${imageBase64}`,
+            data: imageBuffer,
             x: 0, y: 0, w: '100%', h: '100%',
           });
            console.log(`Added slide for image: ${url}`);
