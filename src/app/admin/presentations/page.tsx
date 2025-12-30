@@ -25,7 +25,6 @@ import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
-import { autoGeneratePPT } from '@/ai/flows/ppt-auto-generation';
 import { useToast } from '@/hooks/use-toast';
 import { allSlides } from '@/lib/slides';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -131,36 +130,14 @@ export default function PresentationsPage() {
     setGeneratingId(presentation.id);
     startTransition(async () => {
         try {
-            const slideUrls = presentation.doctorSlides
-              .map(slideNum => allSlides.find(s => s.number === slideNum)?.url)
-              .filter((url): url is string => !!url);
+            // This functionality is temporarily disabled because Genkit is not configured.
+            toast({
+              variant: 'destructive',
+              title: 'Temporarily Disabled',
+              description: 'PPT generation is currently unavailable.'
+            });
             
-            if (slideUrls.length !== presentation.doctorSlides.length) {
-              throw new Error('Could not find a URL for every selected slide number.');
-            }
-
-            // Call the Genkit flow
-            const result = await autoGeneratePPT({
-                doctorId: presentation.doctorId,
-                slideUrls: slideUrls,
-            });
-
-            // Update the presentation document in Firestore
-            const presentationRef = doc(firestore, 'presentations', presentation.id);
-            await updateDoc(presentationRef, {
-                pptUrl: result.pptUrl,
-                dirty: false,
-                error: null, // Clear any previous error
-                updatedAt: Timestamp.now(),
-                updatedBy: adminUser.uid,
-            }).catch(err => {
-                const contextualError = new FirestorePermissionError({ operation: 'update', path: presentationRef.path });
-                errorEmitter.emit('permission-error', contextualError);
-                throw err;
-            });
-
-            toast({ title: 'Success', description: `Presentation for ${presentation.doctorName} generated.`});
-            forceRefetch();
+            throw new Error('PPT generation is disabled.');
         } catch (err: any) {
             console.error("Error generating presentation:", err);
             toast({ title: 'Generation Failed', description: err.message || 'An unknown error occurred.', variant: 'destructive'});

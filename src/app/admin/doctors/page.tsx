@@ -49,7 +49,6 @@ import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { autoGeneratePPT } from '@/ai/flows/ppt-auto-generation';
 import { allSlides } from '@/lib/slides';
 
 export type Doctor = { 
@@ -156,37 +155,15 @@ export default function DoctorsPage() {
       setGeneratingId(doctorId);
 
       try {
-        const slideUrls = selectedSlides
-            .map(slideNum => allSlides.find(s => s.number === slideNum)?.url)
-            .filter((url): url is string => !!url);
+        // This functionality is temporarily disabled because Genkit is not configured.
+        toast({
+          variant: 'destructive',
+          title: 'Temporarily Disabled',
+          description: 'PPT generation is currently unavailable.'
+        });
         
-        if (slideUrls.length !== selectedSlides.length) {
-          throw new Error('Some selected slide numbers do not have a corresponding slide URL.');
-        }
+        throw new Error('PPT generation is disabled.');
 
-        const result = await autoGeneratePPT({ doctorId, slideUrls });
-
-        const presentationsRef = collection(firestore, 'presentations');
-        const q = query(presentationsRef, where('doctorId', '==', doctorId));
-        const snapshot = await getDocs(q);
-
-        const presentationData = {
-            doctorId,
-            city,
-            pptUrl: result.pptUrl,
-            updatedAt: serverTimestamp(),
-            updatedBy: adminUser.uid,
-            dirty: false, // Presentation is fresh
-            error: null,
-        };
-
-        if (snapshot.empty) {
-            await addDoc(presentationsRef, presentationData);
-        } else {
-            const existingDocRef = snapshot.docs[0].ref;
-            await updateDoc(existingDocRef, presentationData);
-        }
-        toast({ title: 'Presentation Generated', description: `Presentation for the doctor is ready for download.` });
 
       } catch (err: any) {
         console.error("Error during presentation generation/upsert:", err);
