@@ -267,7 +267,7 @@ export default function UsersPage() {
       return <Badge variant="destructive">Admin</Badge>;
     }
     if (role === 'rep') {
-      return <Badge className="bg-blue-100 text-blue-800">Representative</Badge>;
+      return <Badge className="bg-blue-100 text-blue-800">Rep</Badge>;
     }
     return <Badge variant="outline">Not Set</Badge>;
   };
