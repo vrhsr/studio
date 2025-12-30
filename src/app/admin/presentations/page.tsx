@@ -74,7 +74,7 @@ export default function PresentationsPage() {
     [firestore]
   );
 
-  const { data: presentations, isLoading: isLoadingPresentations, error: presentationsError } = useCollection<Presentation>(presentationsQuery);
+  const { data: presentations, isLoading: isLoadingPresentations, error: presentationsError, forceRefetch } = useCollection<Presentation>(presentationsQuery);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
 
   const isLoading = isLoadingPresentations || isLoadingDoctors;
@@ -102,16 +102,16 @@ export default function PresentationsPage() {
             p.city.toLowerCase().includes(searchTerm.toLowerCase())
         );
     }
-    return enriched;
+    return enriched.sort((a, b) => b.updatedAt.toDate().getTime() - a.updatedAt.toDate().getTime());
 
   }, [presentations, doctorsMap, searchTerm]);
 
   const getStatusBadge = (presentation: EnrichedPresentation) => {
-     if (isGenerating && generatingId === presentation.id) {
+     if (generatingId === presentation.id) {
         return <Badge variant="default" className="bg-blue-600">Generating...</Badge>
      }
      if (presentation.error) {
-        return <Badge variant="destructive">Failed</Badge>;
+        return <Badge variant="destructive" title={presentation.error}>Failed</Badge>;
      }
      if (presentation.dirty) {
         return <Badge variant="secondary">Pending Generation</Badge>;
@@ -123,7 +123,7 @@ export default function PresentationsPage() {
   }
 
   const handleGenerate = async (presentation: EnrichedPresentation) => {
-    if (!firestore || !presentation.doctorSlides) {
+    if (!firestore || !presentation.doctorSlides || !adminUser) {
         toast({ title: 'Error', description: 'Missing required data to generate.', variant: 'destructive'});
         return;
     }
@@ -135,8 +135,8 @@ export default function PresentationsPage() {
               .map(slideNum => allSlides.find(s => s.number === slideNum)?.url)
               .filter((url): url is string => !!url);
             
-            if (slideUrls.length === 0) {
-              throw new Error('No valid slide URLs found for the selected slide numbers.');
+            if (slideUrls.length !== presentation.doctorSlides.length) {
+              throw new Error('Could not find a URL for every selected slide number.');
             }
 
             // Call the Genkit flow
@@ -151,7 +151,8 @@ export default function PresentationsPage() {
                 pptUrl: result.pptUrl,
                 dirty: false,
                 error: null, // Clear any previous error
-                updatedAt: Timestamp.now()
+                updatedAt: Timestamp.now(),
+                updatedBy: adminUser.uid,
             }).catch(err => {
                 const contextualError = new FirestorePermissionError({ operation: 'update', path: presentationRef.path });
                 errorEmitter.emit('permission-error', contextualError);
@@ -159,12 +160,14 @@ export default function PresentationsPage() {
             });
 
             toast({ title: 'Success', description: `Presentation for ${presentation.doctorName} generated.`});
+            forceRefetch();
         } catch (err: any) {
             console.error("Error generating presentation:", err);
             toast({ title: 'Generation Failed', description: err.message || 'An unknown error occurred.', variant: 'destructive'});
             // Log the error to the document
              const presentationRef = doc(firestore, 'presentations', presentation.id);
-             await updateDoc(presentationRef, { error: err.message || 'Unknown error' });
+             await updateDoc(presentationRef, { error: err.message || 'Unknown error', dirty: false });
+             forceRefetch();
         } finally {
             setGeneratingId(null);
         }
@@ -179,7 +182,7 @@ export default function PresentationsPage() {
       dirty: true,
       updatedAt: Timestamp.now(),
       updatedBy: adminUser.uid,
-      error: null,
+      error: null, // Clear previous errors when marking for regeneration
     };
     try {
       await updateDoc(presentationRef, updateData).catch(err => {
@@ -191,6 +194,7 @@ export default function PresentationsPage() {
         title: 'Marked for Regeneration',
         description: `Presentation for ${presentation.doctorName} is now pending generation.`
       });
+      forceRefetch();
     } catch(err) {
       console.error("Error marking for regeneration:", err);
       toast({ title: 'Error', description: 'Could not mark for regeneration.', variant: 'destructive' });
@@ -243,7 +247,7 @@ export default function PresentationsPage() {
             <TableBody>
               {enrichedPresentations.length > 0 ? (
                 enrichedPresentations.map((presentation) => (
-                  <TableRow key={presentation.id}>
+                  <TableRow key={presentation.id} className={generatingId === presentation.id ? 'opacity-50' : ''}>
                     <TableCell className="font-medium">
                       {presentation.doctorName}
                     </TableCell>
@@ -266,7 +270,7 @@ export default function PresentationsPage() {
                             onClick={() => handleGenerate(presentation)}
                             disabled={isGenerating}
                         >
-                          {isGenerating && generatingId === presentation.id ? (
+                          {generatingId === presentation.id ? (
                             <Loader className="mr-2 h-4 w-4 animate-spin" />
                           ) : (
                              <RefreshCcw className="mr-2 h-4 w-4" />
@@ -279,18 +283,18 @@ export default function PresentationsPage() {
                                 variant="outline" 
                                 size="sm" 
                                 onClick={() => window.open(`https://docs.google.com/gview?url=${encodeURIComponent(presentation.pptUrl || '')}&embedded=true`, '_blank')}
-                                disabled={!presentation.pptUrl}
+                                disabled={!presentation.pptUrl || isGenerating}
                             >
                                 <Eye className="mr-2 h-4 w-4" />
                                 View
                             </Button>
                             <Button 
-                                variant="ghost" 
+                                variant="default" 
                                 size="sm" 
                                 asChild={!!presentation.pptUrl}
-                                disabled={!presentation.pptUrl}
+                                disabled={!presentation.pptUrl || isGenerating}
                             >
-                                <a href={presentation.pptUrl} download>
+                                <a href={presentation.pptUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pptx`}>
                                 <Download className="mr-2 h-4 w-4" />
                                 Download
                                 </a>
@@ -308,9 +312,9 @@ export default function PresentationsPage() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem 
                                 onClick={() => handleRegenerate(presentation)}
-                                disabled={presentation.dirty}
+                                disabled={presentation.dirty || isGenerating}
                             >
-                              <RefreshCcw className="mr-2 h-4 w-4" /> Regenerate
+                              <RefreshCcw className="mr-2 h-4 w-4" /> Mark for Regeneration
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -344,5 +348,3 @@ export default function PresentationsPage() {
     </div>
   );
 }
-
-    

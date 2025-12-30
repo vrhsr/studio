@@ -3,6 +3,7 @@ import { config } from 'dotenv';
 config();
 
 import admin from 'firebase-admin';
+import { firebaseConfig } from '@/firebase/config';
 
 // This is the critical diagnostic step. It will log the content of the environment variable
 // to the server console when this file is loaded.
@@ -49,6 +50,7 @@ if (!admin.apps.length) {
     const serviceAccount = JSON.parse(serviceAccountString);
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
+      storageBucket: firebaseConfig.storageBucket,
     });
   } catch (e: any) {
     throw new Error(
@@ -85,4 +87,5 @@ if (!admin.apps.length) {
 
 export const adminAuth = admin.auth();
 export const adminFirestore = admin.firestore();
+export const adminStorage = admin.storage();
 export const adminApp = admin.app();
