@@ -18,7 +18,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader, Search, FileQuestion, Eye } from 'lucide-react';
+import { Loader, Search, FileQuestion, Eye, Download } from 'lucide-react';
 import Link from 'next/link';
 import { formatDistanceToNow, format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -192,6 +192,12 @@ export default function RepDoctorsPage() {
                         </Link>
                       </Button>
                       <SaveOfflineButton pdfUrl={p.pdfUrl} disabled={!p.pdfUrl} />
+                      <Button asChild variant="default" size="sm" disabled={!p.pdfUrl}>
+                        <a href={p.pdfUrl} download={`${p.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
+                          <Download className="mr-2 h-4 w-4" />
+                          Download
+                        </a>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))

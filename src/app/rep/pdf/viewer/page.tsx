@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
@@ -7,14 +6,13 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader, Expand, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
 
-// ✅ Correct PDF.js imports
-import * as pdfjsLib from 'pdfjs-dist/build/pdf';
+import { GlobalWorkerOptions } from 'pdfjs-dist/build/pdf';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
+// Worker setup
+GlobalWorkerOptions.workerSrc = `${window.location.origin}/pdf.worker.min.js`;
 
-// ❗ Set worker - only once
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
-
+const { getDocument } = pdfjsLib;
 
 function PDFError({ message }: { message: string }) {
     return (
@@ -72,9 +70,8 @@ function PDFPresentation() {
         setIsLoading(false);
         return;
     }
-
-    const loadingTask = pdfjsLib.getDocument({ url: pdfUrl, withCredentials: false });
-
+    const loadingTask = getDocument({ url: pdfUrl, withCredentials: false });
+    
     loadingTask.promise.then(
       (doc: PDFDocumentProxy) => {
         setPdfDoc(doc);
