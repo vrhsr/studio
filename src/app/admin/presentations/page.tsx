@@ -26,11 +26,10 @@ import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { allSlides } from '@/lib/slides';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { generatePresentation } from '@/ai/flows/ppt-generation';
+import { generateAndUpsertPresentation } from '../doctors/actions';
 
 
 type Presentation = { 
@@ -123,7 +122,7 @@ export default function PresentationsPage() {
   }
 
   const handleGenerate = async (presentation: EnrichedPresentation) => {
-    if (!firestore || !presentation.doctorSlides || !adminUser) {
+    if (!adminUser || !presentation.doctorSlides) {
         toast({ title: 'Error', description: 'Missing required data to generate.', variant: 'destructive'});
         return;
     }
@@ -131,7 +130,7 @@ export default function PresentationsPage() {
     setGeneratingId(presentation.id);
     startTransition(async () => {
         try {
-            const result = await generatePresentation({
+            const result = await generateAndUpsertPresentation({
                 doctorId: presentation.doctorId,
                 city: presentation.city,
                 selectedSlides: presentation.doctorSlides || [],
@@ -151,10 +150,6 @@ export default function PresentationsPage() {
         } catch (err: any) {
             console.error("Error generating presentation:", err);
             toast({ title: 'Generation Failed', description: err.message || 'An unknown error occurred.', variant: 'destructive'});
-            // Log the error to the document
-             const presentationRef = doc(firestore, 'presentations', presentation.id);
-             await updateDoc(presentationRef, { error: err.message || 'Unknown error', dirty: false });
-             forceRefetch();
         } finally {
             setGeneratingId(null);
         }
