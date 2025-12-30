@@ -86,7 +86,7 @@ type CityChangeConfirmation = {
     displayName: string;
 }
 
-const KING_ADMIN_EMAIL = 'mvrhsr@gmail.com';
+const KING_ADMIN_EMAIL = 'mvrhsr0@gmail.com';
 
 
 export default function UsersPage() {

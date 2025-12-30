@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -13,17 +14,32 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useUser, useAuth } from '@/firebase';
+import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { doc } from 'firebase/firestore';
+
+type UserProfile = {
+    city: string;
+}
 
 export default function RepLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const auth = useAuth();
-  const { user, role, isUserLoading } = useUser();
+  const { user, role, isUserLoading: isAuthLoading } = useUser();
+  const firestore = useFirestore();
   const repAvatar = PlaceHolderImages.find((img) => img.id === 'rep-avatar');
   
+  const userProfileRef = useMemoFirebase(
+      () => (firestore && user?.uid ? doc(firestore, 'users', user.uid) : null),
+      [firestore, user?.uid]
+  );
+  
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  const isUserLoading = isAuthLoading || isProfileLoading;
+
   useEffect(() => {
     if (!isUserLoading && (!user || role !== 'rep')) {
       router.push('/rep-login');
@@ -63,7 +79,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
               >
                 <div className="text-right">
                     <p className="text-sm font-semibold">{user.displayName || 'Rep User'}</p>
-                    <p className="text-xs text-muted-foreground">City: {user.customClaims?.city || 'N/A'}</p>
+                    <p className="text-xs text-muted-foreground">City: {userProfile?.city || 'N/A'}</p>
                 </div>
                  <Avatar>
                     <AvatarImage

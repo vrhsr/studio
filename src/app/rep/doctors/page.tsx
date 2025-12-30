@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo, useState, useTransition } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -18,14 +18,13 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader, Search, FileQuestion, Download, Eye, CheckCircle } from 'lucide-react';
+import { Loader, Search, FileQuestion, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { formatDistanceToNow, format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, Timestamp } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, query, where, Timestamp, doc } from 'firebase/firestore';
 import { SaveOfflineButton } from './SaveOfflineButton';
 
 type Presentation = {
@@ -44,40 +43,48 @@ type Doctor = {
   city: string;
 };
 
+type UserProfile = {
+    city: string;
+}
+
 type EnrichedPresentation = Presentation & {
   doctorName?: string;
 };
 
 export default function RepDoctorsPage() {
-  const { user, role, isUserLoading } = useUser();
+  const { user, isUserLoading: isAuthLoading } = useUser();
   const firestore = useFirestore();
   const [searchTerm, setSearchTerm] = useState('');
 
-  const repCityQuery = useMemo(() => {
-    if (!user || !user.customClaims?.city) return null;
-    return user.customClaims.city;
-  }, [user]);
+  const userProfileRef = useMemoFirebase(
+      () => (firestore && user?.uid ? doc(firestore, 'users', user.uid) : null),
+      [firestore, user?.uid]
+  );
+  
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc<UserProfile>(userProfileRef);
+
+  const repCity = userProfile?.city;
 
   const presentationsQuery = useMemoFirebase(() => {
-    if (!firestore || !repCityQuery) return null;
+    if (!firestore || !repCity) return null;
     return query(
       collection(firestore, 'presentations'),
-      where('city', '==', repCityQuery)
+      where('city', '==', repCity)
     );
-  }, [firestore, repCityQuery]);
+  }, [firestore, repCity]);
 
   const doctorsQuery = useMemoFirebase(() => {
-    if (!firestore || !repCityQuery) return null;
+    if (!firestore || !repCity) return null;
     return query(
       collection(firestore, 'doctors'),
-      where('city', '==', repCityQuery)
+      where('city', '==', repCity)
     );
-  }, [firestore, repCityQuery]);
+  }, [firestore, repCity]);
   
   const { data: presentations, isLoading: isLoadingPresentations, error: presentationsError } = useCollection<Presentation>(presentationsQuery);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
 
-  const isLoading = isUserLoading || isLoadingPresentations || isLoadingDoctors;
+  const isLoading = isAuthLoading || isLoadingProfile || isLoadingPresentations || isLoadingDoctors;
 
   const doctorsMap = useMemo(() => {
     if (!doctors) return new Map<string, string>();
@@ -129,7 +136,7 @@ export default function RepDoctorsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <h1 className="font-headline text-3xl font-bold tracking-tight">
-          Doctor Presentations <span className="text-primary">({repCityQuery})</span>
+          Doctor Presentations {repCity && <span className="text-primary">({repCity})</span>}
         </h1>
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
