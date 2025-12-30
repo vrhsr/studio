@@ -42,7 +42,6 @@ const autoGeneratePPTFlow = ai.defineFlow(
     try {
       // 1. Create a new presentation
       const pres = new PptxGenJS();
-      pres.layout = '16x9';
 
       // 2. Fetch each image and add it to the presentation
       for (const url of slideUrls) {
