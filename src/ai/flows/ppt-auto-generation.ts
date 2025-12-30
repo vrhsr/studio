@@ -10,7 +10,6 @@ import { z } from 'zod';
 import PptxGenJS from 'pptxgenjs';
 import { adminStorage } from '@/lib/firebaseAdmin';
 import { v4 as uuidv4 } from 'uuid';
-import fetch from 'node-fetch';
 import https from 'https';
 
 const httpsAgent = new https.Agent({ keepAlive: true });
@@ -42,6 +41,7 @@ const autoGeneratePPTFlow = ai.defineFlow(
     try {
       // 1. Create a new presentation
       const pres = new PptxGenJS();
+      pres.layout = '16x9';
 
       // 2. Fetch each image and add it to the presentation
       for (const url of slideUrls) {
