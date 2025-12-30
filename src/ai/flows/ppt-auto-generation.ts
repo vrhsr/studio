@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -15,17 +14,17 @@ import https from 'https';
 const httpsAgent = new https.Agent({ keepAlive: true });
 
 const AutoGeneratePPTInputSchema = z.object({
-  doctorId: z.string().describe('The ID of the doctor to generate the PPT for.'),
-  slideUrls: z.array(z.string().url()).describe('An array of slide image URLs to include in the PPT.'),
+  doctorId: z.string(),
+  slideUrls: z.array(z.string().url()),
 });
 export type AutoGeneratePPTInput = z.infer<typeof AutoGeneratePPTInputSchema>;
 
 const AutoGeneratePPTOutputSchema = z.object({
-  pptUrl: z.string().url().describe('The public URL of the generated PPT file in Firebase Storage.'),
+  pptUrl: z.string().url(),
 });
 export type AutoGeneratePPTOutput = z.infer<typeof AutoGeneratePPTOutputSchema>;
 
-export async function autoGeneratePPT(input: AutoGeneratePPTInput): Promise<AutoGeneratePPTOutput> {
+export async function autoGeneratePPT(input: AutoGeneratePPTInput) {
   return autoGeneratePPTFlow(input);
 }
 
@@ -36,73 +35,62 @@ const autoGeneratePPTFlow = ai.defineFlow(
     outputSchema: AutoGeneratePPTOutputSchema,
   },
   async ({ doctorId, slideUrls }) => {
-    console.log(`Starting PPT generation for doctor: ${doctorId}`);
+    console.log(`🚀 Starting PPT generation for: ${doctorId}`);
 
     try {
-      // 1. Create a new presentation
+      // ⛔️ DO NOT SET pres.layout — this is what caused UNKNOWN-LAYOUT
       const pres = new PptxGenJS();
-      pres.layout = '16x9';
 
-      // 2. Fetch each image and add it to the presentation
+      // 2️⃣ Add slides
       for (const url of slideUrls) {
         try {
-          console.log(`Fetching image: ${url}`);
+          console.log(`📸 Fetching: ${url}`);
           const response = await fetch(url, { agent: httpsAgent });
-          if (!response.ok) {
-            throw new Error(`Failed to fetch image ${url}: ${response.status} ${response.statusText}`);
-          }
-          const imageArrayBuffer = await response.arrayBuffer();
-          const imageBuffer = Buffer.from(imageArrayBuffer);
+          if (!response.ok) throw new Error(`HTTP ${response.status} - ${response.statusText}`);
 
+          const buffer = Buffer.from(await response.arrayBuffer());
+          const slide = pres.addSlide(); // default layout, safe
+          slide.addImage({ data: buffer, x: 0, y: 0, w: '100%', h: '100%' });
+
+        } catch (err: any) {
+          console.error(`❌ Image failed: ${url}`, err);
           const slide = pres.addSlide();
-          slide.addImage({
-            data: imageBuffer,
-            x: 0, y: 0, w: '100%', h: '100%',
-          });
-           console.log(`Added slide for image: ${url}`);
-        } catch (imageError: any) {
-           console.error(`Error processing image ${url}:`, imageError);
-           // Add a slide with an error message
-           const slide = pres.addSlide();
-           slide.addText(`Error loading image:\n${url}\n\n${imageError.message}`, {
-             x: 0.5, y: 0.5, w: '90%', h: '90%', color: 'FF0000', align: 'center',
-           });
+          slide.addText(
+            `⚠️ Failed to load image\n${url}\n${err.message}`,
+            { x: 0.5, y: 0.5, w: 9, h: 5, color: 'FF0000', align: 'center' }
+          );
         }
       }
 
-      // 3. Generate the PPTX file as a nodebuffer
+      // 3️⃣ Generate file
       const pptxBuffer = await pres.write('nodebuffer');
-      console.log('PPTX buffer generated successfully.');
+      console.log('📄 PPTX buffer created.');
 
-      // 4. Upload the buffer to Firebase Storage
+      // 4️⃣ Upload to Firebase Storage
       const bucket = adminStorage.bucket();
-      const fileName = `presentations/${doctorId}-${new Date().toISOString()}.pptx`;
-      const file = bucket.file(fileName);
+      const filename = `presentations/${doctorId}-${uuidv4()}.pptx`;
+      const file = bucket.file(filename);
 
       await file.save(pptxBuffer, {
         metadata: {
           contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         },
       });
-      console.log(`File uploaded to Firebase Storage at: ${fileName}`);
 
-      // 5. Get the public URL for the uploaded file
+      console.log(`📤 Uploaded to Firebase: ${filename}`);
+
+      // 5️⃣ Public URL
       const [publicUrl] = await file.getSignedUrl({
         action: 'read',
-        expires: '03-09-2491', // A very long time in the future
+        expires: '03-09-2491',
       });
-      console.log(`Generated public URL: ${publicUrl}`);
 
-      return {
-        pptUrl: publicUrl,
-      };
+      console.log(`🌐 URL: ${publicUrl}`);
+      return { pptUrl: publicUrl };
 
     } catch (error: any) {
-       console.error('Failed to generate or upload PPTX:', error);
-       if (error.code === 'storage/unauthorized' || error.message?.includes('IAM')) {
-          throw new Error('PPT Generation Failed: The backend lacks permission to write to Firebase Storage. Please ensure the service account has the "Storage Object Admin" IAM role.');
-       }
-       throw new Error(`PPT Generation Failed: ${error.message}`);
+      console.error('💥 PPT GENERATION ERROR:', error);
+      throw new Error(`PPT Generation Failed: ${error.message}`);
     }
   }
 );
