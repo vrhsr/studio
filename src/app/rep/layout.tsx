@@ -4,6 +4,14 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LogOut, Stethoscope, Loader } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
@@ -41,28 +49,40 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col">
        <OfflineBanner />
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
-        <Link href="/rep" className="flex items-center gap-2">
+        <Link href="/rep/doctors" className="flex items-center gap-2">
           <Stethoscope className="h-6 w-6 text-primary" />
           <span className="font-headline text-lg font-bold">
             SPICASG Portal
           </span>
         </Link>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-sm font-semibold">{user.displayName || 'Rep User'}</p>
-            <p className="text-xs text-muted-foreground">City: Hosur</p>
-          </div>
-          <Avatar>
-            <AvatarImage
-              src={repAvatar?.imageUrl}
-              data-ai-hint={repAvatar?.imageHint}
-            />
-            <AvatarFallback>{user.displayName?.substring(0,2) || 'RP'}</AvatarFallback>
-          </Avatar>
-          <Button variant="ghost" size="icon" onClick={handleLogout}>
-            <LogOut className="h-5 w-5" />
-          </Button>
-        </div>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="flex h-auto items-center justify-start gap-3 px-3 py-2"
+              >
+                <div className="text-right">
+                    <p className="text-sm font-semibold">{user.displayName || 'Rep User'}</p>
+                    <p className="text-xs text-muted-foreground">City: {user.customClaims?.city || 'N/A'}</p>
+                </div>
+                 <Avatar>
+                    <AvatarImage
+                    src={repAvatar?.imageUrl}
+                    data-ai-hint={repAvatar?.imageHint}
+                    />
+                    <AvatarFallback>{user.displayName?.substring(0,2) || 'RP'}</AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="bottom" align="end" className="w-48">
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={handleLogout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
       </header>
       <main className="flex-1">
         <div className="container mx-auto p-4 md:p-6 lg:p-8">{children}</div>
