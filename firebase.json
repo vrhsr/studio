@@ -8,7 +8,8 @@
       ]
     },
     "storage": {
-      "rules": "storage.rules"
+      "rules": "storage.rules",
+      "cors": "storage.cors.json"
     }
   }
   
