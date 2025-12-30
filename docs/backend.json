@@ -98,7 +98,7 @@
     "Presentation": {
       "title": "Presentation",
       "type": "object",
-      "description": "Represents a generated PPTX file for a specific doctor.",
+      "description": "Represents a generated PDF file for a specific doctor.",
       "properties": {
         "doctorId": {
           "type": "string",
@@ -108,9 +108,9 @@
           "type": "string",
           "description": "The city associated with this presentation, for easier querying."
         },
-        "pptUrl": {
+        "pdfUrl": {
           "type": "string",
-          "description": "The download URL for the generated .pptx file in Firebase Storage.",
+          "description": "The download URL for the generated .pdf file in Firebase Storage.",
           "format": "uri"
         },
         "updatedAt": {
@@ -181,7 +181,7 @@
     },
     "/presentations/{presentationId}": {
       "schema": { "$ref": "#/entities/Presentation" },
-      "description": "Stores metadata and links for generated PPTX files."
+      "description": "Stores metadata and links for generated PDF files."
     },
     "/requests/{requestId}": {
       "schema": { "$ref": "#/entities/Request" },

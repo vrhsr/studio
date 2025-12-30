@@ -35,7 +35,7 @@ import { generateAndUpsertPresentation } from '../doctors/actions';
 type Presentation = { 
   doctorId: string;
   city: string;
-  pptUrl?: string;
+  pdfUrl?: string;
   updatedAt: Timestamp;
   updatedBy: string;
   dirty: boolean;
@@ -83,7 +83,7 @@ export default function PresentationsPage() {
     return new Map(doctors.map(doc => [doc.id, { name: doc.name, city: doc.city, selectedSlides: doc.selectedSlides }]));
   }, [doctors]);
 
-  const enrichedPresentations = useMemo(() => {
+  const enrichedPresentations = useMemo((): EnrichedPresentation[] => {
     if (!presentations) return [];
     
     const enriched = presentations.map(p => {
@@ -115,14 +115,14 @@ export default function PresentationsPage() {
      if (presentation.dirty) {
         return <Badge variant="secondary">Pending Generation</Badge>;
     }
-    if (presentation.pptUrl) {
+    if (presentation.pdfUrl) {
         return <Badge variant="default">Ready</Badge>;
     }
     return <Badge variant="outline">Unknown</Badge>;
   }
 
   const handleGenerate = async (presentation: EnrichedPresentation) => {
-    if (!adminUser || !presentation.doctorSlides) {
+    if (!adminUser || !presentation.doctorSlides || !presentation.doctorName) {
         toast({ title: 'Error', description: 'Missing required data to generate.', variant: 'destructive'});
         return;
     }
@@ -132,6 +132,7 @@ export default function PresentationsPage() {
         try {
             const result = await generateAndUpsertPresentation({
                 doctorId: presentation.doctorId,
+                doctorName: presentation.doctorName!,
                 city: presentation.city,
                 selectedSlides: presentation.doctorSlides || [],
                 adminUid: adminUser.uid,
@@ -143,7 +144,7 @@ export default function PresentationsPage() {
 
             toast({
                 title: 'Presentation Ready',
-                description: `PPT for ${presentation.doctorName} has been regenerated.`
+                description: `PDF for ${presentation.doctorName} has been regenerated.`
             });
             forceRefetch();
 
@@ -264,8 +265,8 @@ export default function PresentationsPage() {
                             <Button 
                                 variant="outline" 
                                 size="sm" 
-                                onClick={() => window.open(`https://docs.google.com/gview?url=${encodeURIComponent(presentation.pptUrl || '')}&embedded=true`, '_blank')}
-                                disabled={!presentation.pptUrl || isGenerating}
+                                onClick={() => window.open(presentation.pdfUrl, '_blank')}
+                                disabled={!presentation.pdfUrl || isGenerating}
                             >
                                 <Eye className="mr-2 h-4 w-4" />
                                 View
@@ -273,10 +274,10 @@ export default function PresentationsPage() {
                             <Button 
                                 variant="default" 
                                 size="sm" 
-                                asChild={!!presentation.pptUrl}
-                                disabled={!presentation.pptUrl || isGenerating}
+                                asChild={!!presentation.pdfUrl}
+                                disabled={!presentation.pdfUrl || isGenerating}
                             >
-                                <a href={presentation.pptUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pptx`}>
+                                <a href={presentation.pdfUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
                                 <Download className="mr-2 h-4 w-4" />
                                 Download
                                 </a>

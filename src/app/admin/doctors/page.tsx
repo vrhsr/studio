@@ -61,7 +61,7 @@ export type Doctor = {
 type Presentation = { 
   doctorId: string;
   city: string;
-  pptUrl?: string;
+  pdfUrl?: string;
   updatedAt: Timestamp;
   updatedBy: string;
   dirty: boolean;
@@ -107,7 +107,7 @@ export default function DoctorsPage() {
 
   const isLoading = isLoadingDoctors || isLoadingPresentations;
 
-  const handleGeneration = async (doctorId: string, city: string, selectedSlides: number[]) => {
+  const handleGeneration = async (doctorId: string, doctorName: string, city: string, selectedSlides: number[]) => {
       if (!adminUser) {
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to generate presentations.' });
         return;
@@ -122,6 +122,7 @@ export default function DoctorsPage() {
           try {
               const result = await generateAndUpsertPresentation({
                   doctorId,
+                  doctorName,
                   city,
                   selectedSlides,
                   adminUid: adminUser.uid
@@ -133,7 +134,7 @@ export default function DoctorsPage() {
 
               toast({
                   title: 'Presentation Ready',
-                  description: `PPT for selected doctor has been generated and is available for download.`
+                  description: `PDF for ${doctorName} has been generated and is available for download.`
               });
               refetchPresentations();
 
@@ -160,7 +161,7 @@ export default function DoctorsPage() {
             status = 'error';
         } else if (presentation?.dirty) {
             status = 'pending';
-        } else if (presentation?.pptUrl) {
+        } else if (presentation?.pdfUrl) {
             status = 'ready';
         }
 
@@ -205,7 +206,7 @@ export default function DoctorsPage() {
         });
         refetchDoctors();
         // Now generate the presentation immediately
-        await handleGeneration(docRef.id, newDoctor.city, newDoctor.selectedSlides);
+        await handleGeneration(docRef.id, newDoctor.name, newDoctor.city, newDoctor.selectedSlides);
 
     } catch(err) {
         console.error("Error adding doctor:", err);
@@ -237,7 +238,7 @@ export default function DoctorsPage() {
             description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
         });
         refetchDoctors();
-        await handleGeneration(editDoctor.id, editDoctor.city, slides);
+        await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
     } catch (err) {
         console.error("Error updating slides:", err);
         toast({

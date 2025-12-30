@@ -2,62 +2,101 @@
 'use server';
 
 import { z } from 'zod';
-import PptxGenJS from 'pptxgenjs';
 import { adminFirestore } from '@/lib/firebaseAdmin';
 import { allSlides } from '@/lib/slides';
-import { uploadToSupabase } from '@/lib/supabase';
 import { Timestamp } from 'firebase-admin/firestore';
+import { PDFDocument } from 'pdf-lib';
+import fetch from 'node-fetch';
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 // Define the input schema for the generation action
-const PptGenerationInputSchema = z.object({
+const PdfGenerationInputSchema = z.object({
   doctorId: z.string(),
+  doctorName: z.string(),
   city: z.string(),
   selectedSlides: z.array(z.number()),
   adminUid: z.string(),
 });
 
-type PptGenerationInput = z.infer<typeof PptGenerationInputSchema>;
+type PdfGenerationInput = z.infer<typeof PdfGenerationInputSchema>;
+
+
+const s3 = new S3Client({
+  forcePathStyle: true,
+  region: process.env.SUPABASE_S3_REGION!,
+  endpoint: process.env.SUPABASE_S3_ENDPOINT!,
+  credentials: {
+    accessKeyId: process.env.SUPABASE_S3_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.SUPABASE_S3_SECRET_ACCESS_KEY!,
+  },
+});
+
+
+export async function uploadToSupabase(fileBuffer: Buffer, fileName: string): Promise<string> {
+  const bucket = process.env.SUPABASE_S3_BUCKET!;
+  const key = `${fileName}.pdf`;
+
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: fileBuffer,
+      ContentType: "application/pdf",
+    })
+  );
+
+  return `${process.env.SUPABASE_STORAGE_URL}/storage/v1/object/public/${bucket}/${key}`;
+}
+
 
 /**
- * Server Action to generate a presentation, upload it, and update Firestore.
+ * Server Action to generate a presentation PDF, upload it, and update Firestore.
  */
-export const generateAndUpsertPresentation = async (input: PptGenerationInput) => {
-  const validation = PptGenerationInputSchema.safeParse(input);
+export const generateAndUpsertPresentation = async (input: PdfGenerationInput) => {
+  const validation = PdfGenerationInputSchema.safeParse(input);
   if (!validation.success) {
     return { error: `Invalid input: ${validation.error.flatten().fieldErrors}` };
   }
 
-  const { doctorId, city, selectedSlides, adminUid } = validation.data;
+  const { doctorId, doctorName, city, selectedSlides, adminUid } = validation.data;
 
   try {
     if (selectedSlides.length === 0) {
       throw new Error('No slides were selected for the presentation.');
     }
     
-    // 1. Create a new PPTX presentation
-    const pptx = new PptxGenJS();
-    pptx.layout = '16:9';
+    // 1. Create a new PDF document
+    const pdfDoc = await PDFDocument.create();
 
     // 2. Add selected slides to the presentation
     const slidesToAdd = allSlides.filter(slide => selectedSlides.includes(slide.number)).sort((a,b) => a.number - b.number);
     
     for (const slide of slidesToAdd) {
-      const pptxSlide = pptx.addSlide();
-      pptxSlide.addImage({
-          path: slide.url,
-          x: 0,
-          y: 0,
-          w: '100%',
-          h: '100%',
+      const imgBytes = await fetch(slide.url).then(res => res.arrayBuffer());
+      let img;
+      if (slide.url.endsWith('.png')) {
+          img = await pdfDoc.embedPng(imgBytes);
+      } else {
+          img = await pdfDoc.embedJpg(imgBytes);
+      }
+
+      // Use a standard 16:9 aspect ratio, e.g., 1280x720
+      const page = pdfDoc.addPage([1280, 720]);
+      page.drawImage(img, {
+        x: 0,
+        y: 0,
+        width: 1280,
+        height: 720,
       });
     }
 
-    // 3. Generate the PPTX file as a buffer
-    const pptxBuffer = await pptx.write({ outputType: 'buffer' }) as Buffer;
+    // 3. Generate the PDF file as a buffer
+    const pdfBytes = await pdfDoc.save();
 
     // 4. Upload the buffer to Supabase S3-compatible storage
-    const fileName = `${city.toUpperCase()}_${doctorId}_${Date.now()}`;
-    const downloadUrl = await uploadToSupabase(pptxBuffer, fileName);
+    const safeDoctorName = doctorName.replace(/[^a-zA-Z0-9]/g, '_');
+    const fileName = `${city.toUpperCase()}_${safeDoctorName}_${Date.now()}`;
+    const downloadUrl = await uploadToSupabase(Buffer.from(pdfBytes), fileName);
 
     // 5. Upsert the presentation record in Firestore
     const presentationsRef = adminFirestore.collection('presentations');
@@ -67,7 +106,7 @@ export const generateAndUpsertPresentation = async (input: PptGenerationInput) =
     const presentationData = {
         doctorId,
         city,
-        pptUrl: downloadUrl,
+        pdfUrl: downloadUrl,
         updatedAt: Timestamp.now(),
         updatedBy: adminUid,
         dirty: false,
@@ -86,7 +125,7 @@ export const generateAndUpsertPresentation = async (input: PptGenerationInput) =
       presentationId = docRef.id;
     }
 
-    return { presentationId, pptUrl: downloadUrl };
+    return { presentationId, pdfUrl: downloadUrl };
 
   } catch (err: any) {
     console.error('Error in presentation generation action:', err);
