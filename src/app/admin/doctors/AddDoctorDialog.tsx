@@ -131,21 +131,26 @@ export function EditSlidesForm({
   isSaving?: boolean;
 }) {
 
+  const firstSlideNumber = 1;
+  const lastSlideNumber = 34;
+
   const getDefaultSlides = () => {
     // If we are editing a doctor that already has slides, use those.
     if (doctor.selectedSlides && doctor.selectedSlides.length > 0) {
       return doctor.selectedSlides;
     }
     // Otherwise, for a new doctor, default to the first and last slides.
-    const firstSlide = allSlides[0]?.number;
-    const lastSlide = allSlides[allSlides.length - 1]?.number;
-    const defaults = [firstSlide, lastSlide].filter((s): s is number => !!s);
-    return defaults;
+    return [firstSlideNumber, lastSlideNumber];
   }
 
   const [selectedSlides, setSelectedSlides] = React.useState(getDefaultSlides());
 
   const toggleSlide = (slideNumber: number) => {
+    // Prevent unselecting the first and last slides
+    if (slideNumber === firstSlideNumber || slideNumber === lastSlideNumber) {
+      return;
+    }
+
     setSelectedSlides((prev) =>
       prev.includes(slideNumber)
         ? prev.filter((s) => s !== slideNumber)
@@ -158,20 +163,33 @@ export function EditSlidesForm({
       <DialogHeader>
         <DialogTitle>Assign Slides for {doctor.name}</DialogTitle>
         <DialogDescription>
-          Select the slides to include in the presentation. The first and last slides are selected by default.
+          Select the slides to include in the presentation. The first and last slides are mandatory and always included.
         </DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1 border rounded-md">
-        {allSlides.map((slide) => (
-          <div key={slide.id} className={cn("relative aspect-[16/9]", isSaving ? "cursor-not-allowed" : "cursor-pointer")} onClick={() => !isSaving && toggleSlide(slide.number)}>
+        {allSlides.map((slide) => {
+          const isMandatory = slide.number === firstSlideNumber || slide.number === lastSlideNumber;
+          const isSelected = selectedSlides.includes(slide.number);
+
+          return (
+          <div 
+            key={slide.id} 
+            className={cn(
+              "relative aspect-[16/9]", 
+              isSaving && "cursor-not-allowed opacity-75",
+              isMandatory ? "cursor-default" : "cursor-pointer",
+            )} 
+            onClick={() => !isSaving && toggleSlide(slide.number)}
+          >
             <img
               src={slide.url}
               alt={`Slide ${slide.number}`}
               className={cn(
                 'w-full h-full object-cover rounded-md transition-all',
-                selectedSlides.includes(slide.number)
+                isSelected
                   ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
-                  : 'opacity-60 hover:opacity-100'
+                  : 'opacity-60',
+                !isMandatory && 'hover:opacity-100'
               )}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent rounded-md" />
@@ -182,7 +200,7 @@ export function EditSlidesForm({
               {slide.number}
             </div>
           </div>
-        ))}
+        )})}
       </div>
       <DialogFooter>
         <DialogClose asChild>
