@@ -72,7 +72,7 @@ const setUserRoleFlow = ai.defineFlow(
       const userRecord = await adminAuth.getUser(uid);
       const currentClaims = userRecord.customClaims || {};
 
-      const newClaims = { ...currentClaims, role };
+      const newClaims: Record<string, any> = { ...currentClaims, role };
       
       // If role is changing to admin, we remove city from claims
       if (role === 'admin') {
