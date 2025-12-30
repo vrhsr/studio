@@ -139,14 +139,24 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
           const fontSize = 42;
           const textWidth = helveticaBoldFont.widthOfTextAtSize(personalizedText, fontSize);
           
+          // Draw the white outline first by rendering the text with a stroke
           page.drawText(personalizedText, {
               x: (page.getWidth() - textWidth) / 2,
               y: 280, // Position it below the main "THANK YOU DOCTOR" text
               font: helveticaBoldFont,
               size: fontSize,
-              color: rgb(0, 102/255, 204/255), // Royal Blue: #0066CC
-              strokeColor: rgb(1, 1, 1), // White outline
+              color: rgb(1, 1, 1), // White for the outline
+              strokeColor: rgb(1, 1, 1),
               strokeWidth: 1.5, // Thickness of the outline
+          });
+          
+          // Draw the blue fill on top
+          page.drawText(personalizedText, {
+              x: (page.getWidth() - textWidth) / 2,
+              y: 280,
+              font: helveticaBoldFont,
+              size: fontSize,
+              color: rgb(0, 102/255, 204/255), // Royal Blue: #0066CC
           });
       }
     }
@@ -224,3 +234,5 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
     return { error: err.message || 'An unknown error occurred during PDF generation.' };
   }
 };
+
+    
