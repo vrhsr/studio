@@ -70,6 +70,12 @@ type RoleUser = z.infer<typeof RoleUserSchema>;
 
 type City = { id: string, name: string };
 
+type RoleChangeConfirmation = {
+    uid: string;
+    newRole: 'admin' | 'rep';
+    displayName: string;
+}
+
 const KING_ADMIN_EMAIL = 'mvrhsr@gmail.com';
 
 
@@ -81,6 +87,7 @@ export default function UsersPage() {
   const firestore = useFirestore();
   const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
   const [userToDelete, setUserToDelete] = useState<RoleUser | null>(null);
+  const [roleChangeToConfirm, setRoleChangeToConfirm] = useState<RoleChangeConfirmation | null>(null);
 
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
@@ -116,17 +123,7 @@ export default function UsersPage() {
   }, [fetchUsers, currentUserRole, isUserLoading]);
   
 
-  const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
-    if (uid === currentUser?.uid) {
-        toast({
-            variant: 'destructive',
-            title: 'Action not allowed',
-            description: 'For security, you cannot change your own role.',
-        });
-        // Revert the UI optimistically if needed, although the Select's value should still be the old one
-        return;
-    }
-
+  const proceedWithRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     try {
       await setUserRole({ uid, role: newRole });
       setUsers((prevUsers) =>
@@ -145,6 +142,26 @@ export default function UsersPage() {
         title: 'Failed to update role',
         description: e.message || 'An unknown error occurred.',
       });
+    } finally {
+        setRoleChangeToConfirm(null);
+    }
+  };
+
+  const handleRoleChange = (uid: string, newRole: 'admin' | 'rep', displayName: string) => {
+    if (uid === currentUser?.uid) {
+        toast({
+            variant: 'destructive',
+            title: 'Action not allowed',
+            description: 'For security, you cannot change your own role.',
+        });
+        return;
+    }
+
+    if (newRole === 'admin') {
+        setRoleChangeToConfirm({ uid, newRole, displayName });
+    } else {
+        // No confirmation needed for demotion
+        proceedWithRoleChange(uid, newRole);
     }
   };
 
@@ -282,9 +299,9 @@ export default function UsersPage() {
                         <Select
                           value={user.role || ''}
                           onValueChange={(value: 'admin' | 'rep') =>
-                            handleRoleChange(user.uid, value)
+                            handleRoleChange(user.uid, value, user.displayName || user.email || 'this user')
                           }
-                          disabled={isCurrentUser || isKingAdmin}
+                          disabled={!canPerformAction}
                         >
                           <SelectTrigger className="w-40">
                             <SelectValue placeholder="Select role...">
@@ -303,7 +320,7 @@ export default function UsersPage() {
                           onValueChange={(value: string) =>
                             handleCityChange(user.uid, value)
                           }
-                          disabled={user.role !== 'rep' || isLoadingCities}
+                          disabled={user.role !== 'rep' || isLoadingCities || !canPerformAction}
                         >
                           <SelectTrigger className="w-40">
                             <SelectValue placeholder="Select city..." />
@@ -366,6 +383,27 @@ export default function UsersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Role Change Confirmation Dialog */}
+      <AlertDialog open={!!roleChangeToConfirm} onOpenChange={(open) => !open && setRoleChangeToConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Role Change</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to grant <span className="font-bold">{roleChangeToConfirm?.displayName}</span> full administrative privileges? They will have the ability to manage users and all other aspects of the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setRoleChangeToConfirm(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => proceedWithRoleChange(roleChangeToConfirm!.uid, roleChangeToConfirm!.newRole)}>
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
+
+    
