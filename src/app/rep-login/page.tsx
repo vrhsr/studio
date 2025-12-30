@@ -11,32 +11,25 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { Stethoscope, ArrowLeft, Chrome } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import {
   signInWithPopup,
   GoogleAuthProvider,
+  signInWithEmailAndPassword,
 } from 'firebase/auth';
 
 export default function RepLoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  const handleGoogleLogin = async () => {
-    setError(null);
-    if (!auth) {
-      setError('Authentication service is not available.');
-      return;
-    }
-    try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      router.push('/rep');
-    } catch (err: any) {
-      handleAuthError(err);
-    }
-  };
+  const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
+  const [isLoadingPassword, setIsLoadingPassword] = useState(false);
 
   const handleAuthError = (err: any) => {
     console.error(err);
@@ -57,7 +50,7 @@ export default function RepLoginPage() {
       case 'auth/configuration-not-found':
       case 'auth/operation-not-allowed':
         setError(
-          'This sign-in method is not enabled. Please enable Google sign-in in your Firebase project console.'
+          'This sign-in method is not enabled. Please enable it in your Firebase project console.'
         );
         break;
       case 'auth/popup-closed-by-user':
@@ -66,6 +59,44 @@ export default function RepLoginPage() {
       default:
         setError('An unexpected error occurred. Please try again.');
         break;
+    }
+  };
+  
+  const handleGoogleLogin = async () => {
+    setError(null);
+    setIsLoadingGoogle(true);
+    if (!auth) {
+      setError('Authentication service is not available.');
+      setIsLoadingGoogle(false);
+      return;
+    }
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      router.push('/rep');
+    } catch (err: any) {
+      handleAuthError(err);
+    } finally {
+      setIsLoadingGoogle(false);
+    }
+  };
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsLoadingPassword(true);
+    if (!auth) {
+      setError('Authentication service is not available.');
+      setIsLoadingPassword(false);
+      return;
+    }
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      router.push('/rep');
+    } catch (err: any) {
+      handleAuthError(err);
+    } finally {
+        setIsLoadingPassword(false);
     }
   };
 
@@ -95,10 +126,50 @@ export default function RepLoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <form onSubmit={handlePasswordLogin} className="space-y-4">
+             <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="rep@example.com"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={isLoadingPassword || isLoadingGoogle}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={isLoadingPassword || isLoadingGoogle}
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoadingPassword || isLoadingGoogle}
+            >
+              Sign In with Email
+            </Button>
+          </form>
+
+          <div className="my-4 flex items-center">
+            <Separator className="flex-grow" />
+            <span className="mx-4 text-xs text-muted-foreground">OR</span>
+            <Separator className="flex-grow" />
+          </div>
+
           <Button
             variant="outline"
-            className="w-full py-6 text-base font-bold"
+            className="w-full"
             onClick={handleGoogleLogin}
+            disabled={isLoadingPassword || isLoadingGoogle}
           >
             <Chrome className="mr-2 h-5 w-5" />
             Sign in with Google

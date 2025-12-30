@@ -158,7 +158,8 @@
   "auth": {
     "providers": [
       "password",
-      "phone"
+      "phone",
+      "google.com"
     ]
   },
   "firestore": {
