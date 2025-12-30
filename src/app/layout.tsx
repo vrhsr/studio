@@ -3,11 +3,11 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { Inter } from 'next/font/google';
-import { Space_Grotesk } from 'next/font/google';
+import { Lora } from 'next/font/google';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-body' });
-const spaceGrotesk = Space_Grotesk({
+const lora = Lora({
   subsets: ['latin'],
   variable: '--font-headline',
 });
@@ -26,7 +26,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn(inter.variable, spaceGrotesk.variable)}
+      className={cn(inter.variable, lora.variable)}
       style={{ colorScheme: 'light' }}
     >
       <head>
