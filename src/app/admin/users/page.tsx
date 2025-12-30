@@ -44,6 +44,7 @@ const RoleUserSchema = z.object({
   uid: z.string(),
   email: z.string().optional(),
   displayName: z.string().optional(),
+  phone: z.string().optional(),
   role: z.enum(['admin', 'rep']).optional(),
   city: z.string().optional(),
 });
@@ -246,6 +247,7 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>Display Name</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>City</TableHead>
                 </TableRow>
@@ -254,7 +256,8 @@ export default function UsersPage() {
                 {users.map((user) => (
                   <TableRow key={user.uid}>
                     <TableCell className="font-medium">{user.displayName || 'N/A'}</TableCell>
-                    <TableCell>{user.email || 'N/A (Phone user)'}</TableCell>
+                    <TableCell>{user.email || 'N/A'}</TableCell>
+                    <TableCell>{user.phone || 'N/A'}</TableCell>
                     <TableCell>
                       <Select
                         value={user.role || ''}

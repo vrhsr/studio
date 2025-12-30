@@ -142,6 +142,7 @@ const listAllUsersFlow = ai.defineFlow(
       uid: z.string(),
       email: z.string().optional(),
       displayName: z.string().optional(),
+      phone: z.string().optional(),
       role: z.enum(['admin', 'rep']).optional(),
       city: z.string().optional(),
     })),
@@ -159,6 +160,7 @@ const listAllUsersFlow = ai.defineFlow(
           uid: user.uid,
           email: user.email,
           displayName: firestoreUser?.name || user.displayName,
+          phone: firestoreUser?.phone,
           role: (firestoreUser?.role as 'admin' | 'rep' | undefined),
           city: (firestoreUser?.city as string | undefined),
         };
