@@ -24,17 +24,21 @@ import { Input } from '@/components/ui/input';
 import { Loader } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { createUser } from '@/ai/flows/user-management';
-import { useFirestore, useMemoFirebase } from '@/firebase';
-import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection } from 'firebase/firestore';
+
+type City = {
+  id: string;
+  name: string;
+};
 
 interface AddRepDialogProps {
+  cities: City[];
+  isLoadingCities: boolean;
   defaultCity?: string;
   onRepAdded: () => void;
   triggerButton: React.ReactNode;
 }
 
-export function AddRepDialog({ defaultCity, onRepAdded, triggerButton }: AddRepDialogProps) {
+export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded, triggerButton }: AddRepDialogProps) {
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
@@ -43,13 +47,6 @@ export function AddRepDialog({ defaultCity, onRepAdded, triggerButton }: AddRepD
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
 
   const { toast } = useToast();
-
-  const firestore = useFirestore();
-  const citiesCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'cities') : null),
-    [firestore]
-  );
-  const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

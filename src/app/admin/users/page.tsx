@@ -49,6 +49,8 @@ const RoleUserSchema = z.object({
 });
 type RoleUser = z.infer<typeof RoleUserSchema>;
 
+type City = { id: string, name: string };
+
 
 export default function UsersPage() {
   const [users, setUsers] = useState<RoleUser[]>([]);
@@ -63,7 +65,7 @@ export default function UsersPage() {
     () => (firestore ? collection(firestore, 'cities') : null),
     [firestore]
   );
-  const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
+  const { data: cities, isLoading: isLoadingCities } = useCollection<City>(citiesCollection);
 
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
@@ -214,9 +216,14 @@ export default function UsersPage() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Users & Roles Management
         </h1>
-        <AddRepDialog onRepAdded={fetchUsers} triggerButton={
-            <Button><Users className="mr-2 h-4 w-4" /> Add User</Button>
-        } />
+        <AddRepDialog 
+            cities={cities || []} 
+            isLoadingCities={isLoadingCities}
+            onRepAdded={fetchUsers} 
+            triggerButton={
+              <Button><Users className="mr-2 h-4 w-4" /> Add User</Button>
+            } 
+        />
       </div>
       <Card>
         <CardHeader>

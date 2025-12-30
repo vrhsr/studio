@@ -25,11 +25,15 @@ import {
   AlertCircle,
   PlusCircle,
   UploadCloud,
+  Loader,
 } from 'lucide-react';
 import Link from 'next/link';
 import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
 import React from 'react';
 import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 
 // Mock Data based on the provided requirements
 const stats = [
@@ -117,7 +121,16 @@ const doctorStatusByCity = [
   },
 ];
 
+type City = { id: string, name: string };
+
 export default function AdminDashboardPage() {
+  const firestore = useFirestore();
+  const citiesCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'cities') : null),
+    [firestore]
+  );
+  const { data: cities, isLoading: isLoadingCities } = useCollection<City>(citiesCollection);
+
   const handleRepAdded = () => {
     // Here you would typically re-fetch data or update state
     console.log("A new representative has been added from the dashboard.");
@@ -144,9 +157,13 @@ export default function AdminDashboardPage() {
             <AddDoctorDialog onDoctorAdded={handleDoctorAdded} triggerButton={
               <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
             } />
-            <AddRepDialog onRepAdded={handleRepAdded} triggerButton={
-              <Button><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
-            } />
+            <AddRepDialog 
+              cities={cities || []}
+              isLoadingCities={isLoadingCities}
+              onRepAdded={handleRepAdded} 
+              triggerButton={
+                <Button><Users className="mr-2 h-4 w-4" /> Add Rep</Button>
+              } />
             <Button asChild>
               <Link href="/admin/slides">
                 <UploadCloud className="mr-2 h-4 w-4" /> Upload Slide
