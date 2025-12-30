@@ -1,15 +1,15 @@
 'use server';
 
 /**
- * @fileOverview A flow to automatically generate a real PPTX file and upload it to Firebase Storage.
+ * @fileOverview A flow to automatically generate a real PPTX file and upload it to Supabase Storage.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import PptxGenJS from 'pptxgenjs';
-import { adminStorage } from '@/lib/firebaseAdmin';
 import { v4 as uuidv4 } from 'uuid';
 import https from 'https';
+import { uploadToSupabase } from '@/lib/supabase';
 
 const httpsAgent = new https.Agent({ keepAlive: true });
 
@@ -38,19 +38,20 @@ const autoGeneratePPTFlow = ai.defineFlow(
     console.log(`🚀 Starting PPT generation for: ${doctorId}`);
 
     try {
-      // ⛔️ DO NOT SET pres.layout — this is what caused UNKNOWN-LAYOUT
       const pres = new PptxGenJS();
+      pres.layout = '16x9';
 
-      // 2️⃣ Add slides
       for (const url of slideUrls) {
         try {
           console.log(`📸 Fetching: ${url}`);
           const response = await fetch(url, { agent: httpsAgent });
           if (!response.ok) throw new Error(`HTTP ${response.status} - ${response.statusText}`);
+          
+          const arrayBuffer = await response.arrayBuffer();
+          const imageBuffer = Buffer.from(arrayBuffer);
 
-          const buffer = Buffer.from(await response.arrayBuffer());
-          const slide = pres.addSlide(); // default layout, safe
-          slide.addImage({ data: buffer, x: 0, y: 0, w: '100%', h: '100%' });
+          const slide = pres.addSlide();
+          slide.addImage({ data: imageBuffer, x: 0, y: 0, w: '100%', h: '100%' });
 
         } catch (err: any) {
           console.error(`❌ Image failed: ${url}`, err);
@@ -62,35 +63,19 @@ const autoGeneratePPTFlow = ai.defineFlow(
         }
       }
 
-      // 3️⃣ Generate file
       const pptxBuffer = await pres.write('nodebuffer');
       console.log('📄 PPTX buffer created.');
 
-      // 4️⃣ Upload to Firebase Storage
-      const bucket = adminStorage.bucket();
-      const filename = `presentations/${doctorId}-${uuidv4()}.pptx`;
-      const file = bucket.file(filename);
+      // Upload to Supabase Storage
+      const filename = `presentations/${doctorId}-${uuidv4()}`;
+      const publicUrl = await uploadToSupabase(pptxBuffer, filename);
 
-      await file.save(pptxBuffer, {
-        metadata: {
-          contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        },
-      });
-
-      console.log(`📤 Uploaded to Firebase: ${filename}`);
-
-      // 5️⃣ Public URL
-      const [publicUrl] = await file.getSignedUrl({
-        action: 'read',
-        expires: '03-09-2491',
-      });
-
-      console.log(`🌐 URL: ${publicUrl}`);
+      console.log(`🌐 Supabase URL: ${publicUrl}`);
       return { pptUrl: publicUrl };
 
     } catch (error: any) {
-      console.error('💥 PPT GENERATION ERROR:', error);
-      throw new Error(`PPT Generation Failed: ${error.message}`);
+      console.error('💥 PPT GENERATION/UPLOAD ERROR:', error);
+      throw new Error(`PPT Generation/Upload Failed: ${error.message}`);
     }
   }
 );

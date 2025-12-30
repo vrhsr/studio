@@ -15,6 +15,7 @@ if (!admin.apps.length) {
       FIREBASE ADMIN SDK AUTHENTICATION ERROR
       ================================================================================
       The 'FIREBASE_SERVICE_ACCOUNT' environment variable is not set.
+      This is required for backend user and data management flows.
       ================================================================================
     `);
   }
@@ -24,32 +25,14 @@ if (!admin.apps.length) {
     
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
-      // FIX: Ensure no "gs://" and no trailing spaces or slashes
-      storageBucket: "studio-6785763299-c920b.firebasestorage.app",
     });
-
-    // --- DIAGNOSTIC TEST ---
-    // This will run immediately to tell you if the bucket is actually valid.
-    const bucket = admin.storage().bucket();
-    bucket.exists()
-      .then(([exists]) => {
-        if (exists) {
-          console.log("✅ SUCCESS: Firebase Storage bucket connected successfully.");
-        } else {
-          console.error("❌ ERROR: The bucket name is correct, but the bucket does not exist in Firebase.");
-          console.error("Try changing '.firebasestorage.app' to '.appspot.com' in your code.");
-        }
-      })
-      .catch(err => {
-        console.error("❌ STORAGE AUTH ERROR:", err.message);
-      });
-    // -----------------------
 
   } catch (e: any) {
     throw new Error(`
       ================================================================================
       FIREBASE ADMIN SDK PARSING ERROR
       ================================================================================
+      The 'FIREBASE_SERVICE_ACCOUNT' environment variable is malformed.
       Parsing Error: ${e.message}
       ================================================================================
     `);
@@ -58,5 +41,7 @@ if (!admin.apps.length) {
 
 export const adminAuth = admin.auth();
 export const adminFirestore = admin.firestore();
+// adminStorage is no longer used for PPTs, but might be used elsewhere.
+// Keep it exported but be aware that new uploads go to Supabase.
 export const adminStorage = admin.storage();
 export const adminApp = admin.app();
