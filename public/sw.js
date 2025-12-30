@@ -1,83 +1,77 @@
-
-// This is a custom service worker that extends the default next-pwa worker.
-// It's used to handle caching of PDF files for offline use.
-
-// Import the workbox libraries
-importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
+// This is a basic service worker that enables offline capabilities.
 
 const CACHE_NAME = 'pdf-cache-v1';
+const PDF_HOST = 'ezogujldmpxycodwboos.supabase.co'; // The hostname for your PDF storage
 
-// This is the default next-pwa service worker.
-// It handles caching of static assets and pages.
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
+// On install, pre-cache some resources
+self.addEventListener('install', (event) => {
+  // The service worker is installed.
+  // You could pre-cache app shell assets here if needed.
+  console.log('Service Worker: Installed');
 });
 
-// Custom fetch handler to intercept requests for PDFs
+self.addEventListener('activate', (event) => {
+    console.log('Service Worker: Activated');
+    // Clean up old caches
+    event.waitUntil(
+        caches.keys().then((cacheNames) => {
+            return Promise.all(
+                cacheNames.map((cacheName) => {
+                    if (cacheName !== CACHE_NAME) {
+                        return caches.delete(cacheName);
+                    }
+                })
+            );
+        })
+    );
+});
+
+
+// On fetch, intercept requests and serve from cache if available
 self.addEventListener('fetch', (event) => {
-  const { request } = event;
+  const url = new URL(event.request.url);
 
-  // Check if the request is for a PDF file from your storage.
-  // Customize this URL pattern to match where you store your PDFs.
-  const isPdfRequest = request.url.includes('supabase.co') && request.url.endsWith('.pdf');
-
-  if (isPdfRequest) {
+  // Strategy for PDF files from Supabase: Cache First, then Network
+  if (url.hostname === PDF_HOST && url.pathname.endsWith('.pdf')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        // Try to find the response in the cache first.
-        const cachedResponse = await cache.match(request);
+        const cachedResponse = await cache.match(event.request);
         if (cachedResponse) {
-          // If found in cache, return it.
+          // console.log('SW: Serving PDF from cache:', event.request.url);
           return cachedResponse;
         }
 
-        // If not in cache, fetch from the network.
-        // next-pwa's default worker will handle network requests for other assets.
-        // We are only concerned with PDFs here.
+        // Not in cache, go to network
         try {
-            const networkResponse = await fetch(request);
-            // next-pwa might cache this anyway, but we do it explicitly
-            // to ensure it's in our designated PDF cache.
-            if (networkResponse.ok) {
-                 cache.put(request, networkResponse.clone());
-            }
-            return networkResponse;
+          const networkResponse = await fetch(event.request);
+          // console.log('SW: Fetching PDF from network and caching:', event.request.url);
+          // A response must be consumed only once. We need to clone it to store it in the cache.
+          cache.put(event.request, networkResponse.clone());
+          return networkResponse;
         } catch (error) {
-            console.error('Service Worker: Fetching PDF failed:', error);
-            // Optionally, return a custom offline fallback page/response for PDFs
-            return new Response('Failed to fetch PDF.', {
-                status: 404,
-                statusText: 'Not Found'
-            });
+          console.error('SW: Failed to fetch PDF from network:', error);
+          // Optionally, return a fallback response
+          return new Response('Network error trying to fetch PDF.', {
+            status: 408,
+            headers: { 'Content-Type': 'text/plain' },
+          });
         }
       })
     );
-  } else {
-    // For non-PDF requests, let next-pwa handle it.
-    // This is important! If you don't do this, your app's pages and assets won't load.
-     // The `workbox-webpack-plugin` generates the precache manifest.
-     // We can let Workbox handle the routing for precached assets.
-    if (self.__WB_MANIFEST) {
-        const precacheController = new workbox.precaching.PrecacheController();
-        precacheController.addToCacheList(self.__WB_MANIFEST);
-
-        const precacheRoute = new workbox.precaching.PrecacheRoute(precacheController, {
-            ignoreURLParametersMatching: [/.*/],
-            cleanURLs: false,
-        });
-
-        const router = new workbox.routing.Router();
-        router.registerRoute(precacheRoute);
-
-        const response = router.handleRequest({event});
-        if (response) {
-            event.respondWith(response);
-            return;
-        }
-    }
-    // Let the browser handle the request if it's not a PDF and not precached.
-    return;
+    return; // End execution for this request
   }
+
+  // Strategy for other requests: Network First, then Cache (for app assets)
+  event.respondWith(
+    fetch(event.request).catch(async () => {
+      // If the network fetch fails (e.g., offline), try to find it in the cache
+      const cachedResponse = await caches.match(event.request);
+      if (cachedResponse) {
+        // console.log('SW: Serving from cache (network failed):', event.request.url);
+        return cachedResponse;
+      }
+      // If not in cache either, well, we're offline and it's not cached.
+      // This will result in the browser's default offline error page.
+    })
+  );
 });
