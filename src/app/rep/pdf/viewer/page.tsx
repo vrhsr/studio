@@ -1,9 +1,16 @@
+
 'use client';
 
+import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader, Expand, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import * as pdfjsLib from 'pdfjs-dist';
+
+// Set up the worker source for pdfjs-dist
+pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+
 
 function PDFError({ message }: { message: string }) {
     return (
@@ -20,41 +27,167 @@ function PDFError({ message }: { message: string }) {
     )
 }
 
-export default function PDFViewerPage() {
+function PDFPresentation() {
   const searchParams = useSearchParams();
   const pdfUrl = searchParams.get('url');
 
-  if (!pdfUrl) {
-    return <PDFError message="No PDF URL was provided. The link is invalid."/>
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isPresenting, setIsPresenting] = useState(false);
+
+  const renderPage = useCallback(async (pageNumber: number) => {
+    if (!pdfDoc) return;
+    try {
+        const page = await pdfDoc.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 2.0 }); // Render at higher scale
+        const canvas = canvasRef.current;
+        if (canvas) {
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            if (context) {
+                await page.render({ canvasContext: context, viewport }).promise;
+            }
+        }
+    } catch (e: any) {
+        console.error("Error rendering page:", e);
+        setError(`Failed to render page ${pageNumber}.`);
+    }
+  }, [pdfDoc]);
+
+  useEffect(() => {
+    if (!pdfUrl) {
+        setError("No PDF URL was provided.");
+        setIsLoading(false);
+        return;
+    }
+    
+    const loadingTask = pdfjsLib.getDocument(pdfUrl);
+    loadingTask.promise.then(
+      (doc) => {
+        setPdfDoc(doc);
+        setTotalPages(doc.numPages);
+        setIsLoading(false);
+      },
+      (reason) => {
+        console.error(`Error loading PDF: ${reason}`);
+        setError("Failed to load the PDF file. It might be corrupted or inaccessible.");
+        setIsLoading(false);
+      }
+    );
+  }, [pdfUrl]);
+
+  useEffect(() => {
+    if (pdfDoc) {
+      renderPage(currentPage);
+    }
+  }, [pdfDoc, currentPage, renderPage]);
+
+  const goToPrevPage = () => setCurrentPage(p => Math.max(1, p - 1));
+  const goToNextPage = () => setCurrentPage(p => Math.min(totalPages, p + 1));
+  
+  const startPresentation = () => {
+    const elem = containerRef.current;
+    if (elem?.requestFullscreen) {
+        elem.requestFullscreen().then(() => setIsPresenting(true));
+    }
   }
 
-  try {
-    // Validate the URL to prevent potential security issues
-    const url = new URL(pdfUrl);
-    // You could add more specific checks here, e.g., ensure it's a supabase URL
-    if (!url.protocol.startsWith('http')) {
-        throw new Error("Invalid URL protocol");
-    }
-  } catch(e) {
-    return <PDFError message="The provided URL is not a valid web address."/>
+  const exitPresentation = () => {
+     if (document.fullscreenElement) {
+        document.exitFullscreen().then(() => setIsPresenting(false));
+     }
   }
+  
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if (!isPresenting) return;
+        if (e.key === "ArrowRight") goToNextPage();
+        if (e.key === "ArrowLeft") goToPrevPage();
+        if (e.key === "Escape") exitPresentation();
+    };
+    
+    const handleFullscreenChange = () => {
+        if (!document.fullscreenElement) {
+            setIsPresenting(false);
+        }
+    };
+    
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+        document.removeEventListener("keydown", handleKeyDown);
+        document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+
+  }, [isPresenting, totalPages, currentPage]);
+
+
+  if (isLoading) {
+    return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Loader className="h-10 w-10 animate-spin text-primary" />
+            <p className="ml-4 text-lg text-muted-foreground">Loading Presentation...</p>
+        </div>
+    );
+  }
+
+  if (error) return <PDFError message={error}/>;
 
   return (
-    <div className="fixed inset-0 bg-background z-50">
-      <div className="absolute top-2 left-2 z-10">
-        <Button asChild variant="secondary">
-          <Link href="/rep/doctors">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
-          </Link>
-        </Button>
-      </div>
-      <iframe
-        src={pdfUrl}
-        className="w-full h-full border-none"
-        title="Presentation Viewer"
-        allow="fullscreen"
-      />
+    <div ref={containerRef} className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background p-4">
+        {/* Top Controls */}
+        <div className="absolute top-4 left-4 z-10">
+            <Button asChild variant="secondary" size="sm">
+                <Link href="/rep/doctors">
+                    <ArrowLeft className="mr-2 h-4 w-4"/> Back
+                </Link>
+            </Button>
+        </div>
+        
+        {/* Main Canvas */}
+        <div className="flex-grow flex items-center justify-center w-full h-full max-h-[calc(100vh-8rem)]">
+            <canvas ref={canvasRef} className="max-w-full max-h-full object-contain shadow-lg rounded-md border" />
+        </div>
+
+        {/* Bottom Controls */}
+        <div className="absolute bottom-4 left-0 right-0 z-10 flex items-center justify-center gap-4">
+           {!isPresenting ? (
+             <Button onClick={startPresentation} size="lg">
+                <Expand className="mr-2 h-5 w-5"/> Start Presentation
+             </Button>
+           ) : (
+             <div className="flex items-center gap-4 rounded-full bg-background/80 p-2 shadow-lg backdrop-blur-sm border">
+                <Button variant="ghost" size="icon" onClick={goToPrevPage} disabled={currentPage <= 1}>
+                    <ChevronLeft className="h-6 w-6"/>
+                </Button>
+                <span className="text-sm font-medium tabular-nums text-foreground">
+                    {currentPage} / {totalPages}
+                </span>
+                <Button variant="ghost" size="icon" onClick={goToNextPage} disabled={currentPage >= totalPages}>
+                    <ChevronRight className="h-6 w-6"/>
+                </Button>
+                 <Button variant="ghost" size="icon" onClick={exitPresentation}>
+                    <Minimize className="h-5 w-5"/>
+                </Button>
+             </div>
+           )}
+        </div>
     </div>
   );
+}
+
+
+export default function PDFViewerPage() {
+    return (
+        <Suspense fallback={<div>Loading...</div>}>
+            <PDFPresentation />
+        </Suspense>
+    )
 }
