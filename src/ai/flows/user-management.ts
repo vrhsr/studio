@@ -76,7 +76,14 @@ const setUserRoleFlow = ai.defineFlow(
       await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role });
       
       // Update the user's document in Firestore
-      await adminFirestore.collection('users').doc(uid).set({ role }, { merge: true });
+      const updateData: {role: 'admin' | 'rep', city?: any} = { role };
+      if (role === 'admin') {
+        // If role is changing to admin, we remove city from claims and firestore
+        delete currentClaims.city;
+        await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role });
+        updateData.city = admin.firestore.FieldValue.delete();
+      }
+      await adminFirestore.collection('users').doc(uid).set(updateData, { merge: true });
       
       // Invalidate the user's existing tokens to force a refresh on the client.
       await adminAuth.revokeRefreshTokens(uid);
@@ -166,7 +173,7 @@ const listAllUsersFlow = ai.defineFlow(
           uid: user.uid,
           email: user.email,
           displayName: firestoreUser?.name || user.displayName,
-          phone: firestoreUser?.phone,
+          phone: firestoreUser?.phone || user.phoneNumber,
           role: (firestoreUser?.role as 'admin' | 'rep' | undefined),
           city: (firestoreUser?.city as string | undefined),
         };
@@ -206,18 +213,19 @@ const createUserFlow = ai.defineFlow(
         email,
         password: temporaryPassword,
         displayName: name,
+        phoneNumber: phone,
       });
       const { uid } = userRecord;
 
       // 2. Set custom claims for role and city
-      await adminAuth.setCustomUserClaims(uid, { role, city });
+      await adminAuth.setCustomUserClaims(uid, { role, city: role === 'rep' ? city : undefined });
 
       // 3. Create a corresponding user document in Firestore
       await adminFirestore.collection('users').doc(uid).set({
         name,
         email,
         phone,
-        city,
+        city: role === 'rep' ? city : 'N/A',
         role,
         active: true, // Default to active
       });
@@ -287,53 +295,4 @@ const deleteUserFlow = ai.defineFlow(
 
 export async function deleteUser(input: DeleteUserInput): Promise<{ success: boolean }> {
   return deleteUserFlow(input);
-}
-
-
-/**
- * This flow assigns the 'admin' role to any user, intended as a recovery mechanism.
- * It's called by the "Bootstrap Admin Role" button on the UI if a user finds themselves
- * locked out of admin functions.
- */
-const bootstrapFirstAdminFlow = ai.defineFlow(
-  {
-    name: 'bootstrapFirstAdminFlow',
-    inputSchema: z.string().describe("The UID of the user to make an admin."),
-    outputSchema: z.object({ success: z.boolean(), message: z.string() }),
-  },
-  async (uid) => {
-    if (!uid) {
-        const message = "Bootstrap failed: No user ID was provided.";
-        console.error(message);
-        return { success: false, message };
-    }
-    try {
-      // Get existing claims to avoid overwriting them.
-      const userRecord = await adminAuth.getUser(uid);
-      const currentClaims = userRecord.customClaims || {};
-
-      // Set the new role claim in Auth.
-      await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role: 'admin' });
-      
-      // Also update the user's document in Firestore.
-      await adminFirestore.collection('users').doc(uid).set({ role: 'admin' }, { merge: true });
-      
-      // Invalidate the user's existing tokens to force a refresh on the client.
-      await adminAuth.revokeRefreshTokens(uid);
-
-      const message = `Successfully set role 'admin' for user ${uid}. Please log out and log back in.`;
-      console.log(message);
-      return { success: true, message };
-    } catch (error: any) {
-      console.error('Error bootstrapping first admin:', error);
-       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. Ensure your server environment has valid Google Application Credentials.');
-      }
-      throw new Error(`Failed to bootstrap admin: ${error.message}`);
-    }
-  }
-);
-
-export async function bootstrapFirstAdmin(uid: string): Promise<{success: boolean, message: string}> {
-    return bootstrapFirstAdminFlow(uid);
 }

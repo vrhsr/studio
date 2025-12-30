@@ -48,7 +48,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin, deleteUser } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity, deleteUser } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader, Users, ShieldQuestion, MoreHorizontal, Trash2 } from 'lucide-react';
 import { z } from 'zod';
@@ -70,6 +70,8 @@ type RoleUser = z.infer<typeof RoleUserSchema>;
 
 type City = { id: string, name: string };
 
+const KING_ADMIN_EMAIL = 'mvrhsr@gmail.com';
+
 
 export default function UsersPage() {
   const [users, setUsers] = useState<RoleUser[]>([]);
@@ -78,7 +80,6 @@ export default function UsersPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
-  const [isBootstrapping, setIsBootstrapping] = useState(false);
   const [userToDelete, setUserToDelete] = useState<RoleUser | null>(null);
 
   const citiesCollection = useMemoFirebase(
@@ -114,37 +115,6 @@ export default function UsersPage() {
     }
   }, [fetchUsers, currentUserRole, isUserLoading]);
   
-  const handleBootstrap = async () => {
-    if (!currentUser) {
-        toast({ variant: "destructive", title: "Not logged in", description: "You must be logged in to bootstrap the admin role." });
-        return;
-    }
-    setIsBootstrapping(true);
-    try {
-        const result = await bootstrapFirstAdmin(currentUser.uid);
-        if (result.success) {
-            toast({
-                title: "Bootstrap Successful!",
-                description: "Admin role granted. Please log out and log back in for the changes to take effect.",
-            });
-        } else {
-             toast({
-                variant: "destructive",
-                title: "Bootstrap Failed",
-                description: result.message || "The bootstrap process failed. Check the logs.",
-            });
-        }
-    } catch (e: any) {
-        console.error("Bootstrap error:", e);
-        toast({
-            variant: "destructive",
-            title: "Bootstrap Error",
-            description: e.message || "An unexpected error occurred during bootstrap.",
-        });
-    } finally {
-        setIsBootstrapping(false);
-    }
-  };
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
     if (uid === currentUser?.uid) {
@@ -161,7 +131,7 @@ export default function UsersPage() {
       await setUserRole({ uid, role: newRole });
       setUsers((prevUsers) =>
         prevUsers.map((user) =>
-          user.uid === uid ? { ...user, role: newRole, city: user.role === 'admin' ? undefined : user.city } : user
+          user.uid === uid ? { ...user, role: newRole, city: newRole === 'rep' ? user.city : undefined } : user
         )
       );
       toast({
@@ -247,16 +217,9 @@ export default function UsersPage() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
                 <CardDescription>
-                  You do not have the necessary permissions to view this page. This is because your account does not have the 'admin' role.
+                  You do not have the necessary permissions to view this page. This is because your account does not have the 'admin' role. Please contact the system administrator.
                 </CardDescription>
             </CardHeader>
-            <CardContent>
-                <p className="mb-4">To solve this, click the button below to grant the admin role to your account. You only need to do this once. After clicking, you must log out and log back in.</p>
-                <Button onClick={handleBootstrap} disabled={isBootstrapping}>
-                    {isBootstrapping && <Loader className="mr-2 h-4 w-4 animate-spin" />}
-                    Bootstrap Admin Role
-                </Button>
-            </CardContent>
         </Card>
     )
   }
@@ -305,74 +268,80 @@ export default function UsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users.map((user) => (
-                  <TableRow key={user.uid}>
-                    <TableCell className="font-medium">{user.displayName || 'N/A'}</TableCell>
-                    <TableCell>{user.email || 'N/A'}</TableCell>
-                    <TableCell>{user.phone || 'N/A'}</TableCell>
-                    <TableCell>
-                      <Select
-                        value={user.role || ''}
-                        onValueChange={(value: 'admin' | 'rep') =>
-                          handleRoleChange(user.uid, value)
-                        }
-                        disabled={user.uid === currentUser?.uid}
-                      >
-                        <SelectTrigger className="w-40">
-                          <SelectValue placeholder="Select role...">
-                            {getRoleBadge(user.role)}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="admin">Admin</SelectItem>
-                          <SelectItem value="rep">Representative</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell>
-                       <Select
-                        value={user.city || ''}
-                        onValueChange={(value: string) =>
-                          handleCityChange(user.uid, value)
-                        }
-                        disabled={user.role !== 'rep' || isLoadingCities}
-                      >
-                        <SelectTrigger className="w-40">
-                          <SelectValue placeholder="Select city..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
-                          {cities?.map(city => (
-                            <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell className="text-right">
-                       {user.uid !== currentUser?.uid && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <span className="sr-only">Open menu</span>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
-                              onClick={() => setUserToDelete(user)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete User
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                       )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {users.map((user) => {
+                  const isCurrentUser = user.uid === currentUser?.uid;
+                  const isKingAdmin = user.email === KING_ADMIN_EMAIL;
+                  const canPerformAction = !isCurrentUser && !isKingAdmin;
+
+                  return (
+                    <TableRow key={user.uid}>
+                      <TableCell className="font-medium">{user.displayName || 'N/A'}</TableCell>
+                      <TableCell>{user.email || 'N/A'}</TableCell>
+                      <TableCell>{user.phone || 'N/A'}</TableCell>
+                      <TableCell>
+                        <Select
+                          value={user.role || ''}
+                          onValueChange={(value: 'admin' | 'rep') =>
+                            handleRoleChange(user.uid, value)
+                          }
+                          disabled={isCurrentUser || isKingAdmin}
+                        >
+                          <SelectTrigger className="w-40">
+                            <SelectValue placeholder="Select role...">
+                              {getRoleBadge(user.role)}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="admin">Admin</SelectItem>
+                            <SelectItem value="rep">Representative</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell>
+                         <Select
+                          value={user.city || ''}
+                          onValueChange={(value: string) =>
+                            handleCityChange(user.uid, value)
+                          }
+                          disabled={user.role !== 'rep' || isLoadingCities}
+                        >
+                          <SelectTrigger className="w-40">
+                            <SelectValue placeholder="Select city..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
+                            {cities?.map(city => (
+                              <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="text-right">
+                         {canPerformAction && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <span className="sr-only">Open menu</span>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
+                                onClick={() => setUserToDelete(user)}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete User
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                         )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
