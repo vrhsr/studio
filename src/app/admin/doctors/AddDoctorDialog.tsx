@@ -49,7 +49,7 @@ function DoctorForm({
   defaultCity?: string;
   isSaving?: boolean;
 }) {
-  const [name, setName] = React.useState(doctor?.name || '');
+  const [name, setName] = React.useState(doctor?.name?.replace(/^Dr\.\s*/, '') || '');
   const [city, setCity] = React.useState(doctor?.city || defaultCity || '');
   const firestore = useFirestore();
   const citiesCollection = useMemoFirebase(
@@ -60,7 +60,8 @@ function DoctorForm({
 
   const handleSave = () => {
     if (name && city) {
-      onSave({ name, city });
+        const finalName = name.trim().startsWith('Dr.') ? name.trim() : `Dr. ${name.trim()}`;
+        onSave({ name: finalName, city });
     }
   };
 
@@ -69,8 +70,8 @@ function DoctorForm({
       <DialogHeader>
         <DialogTitle>Add New Doctor</DialogTitle>
         <DialogDescription>
-          Enter the doctor's details below to get started.{' '}
-          {defaultCity && `They will be added to ${defaultCity}.`}
+          Enter the doctor's details below. The "Dr." prefix will be added automatically.
+          {' '}{defaultCity && `They will be added to ${defaultCity}.`}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
@@ -78,7 +79,7 @@ function DoctorForm({
           <Label htmlFor="doctor-name">Doctor Name</Label>
           <Input
             id="doctor-name"
-            placeholder="e.g., Dr. John Doe"
+            placeholder="e.g., John Doe"
             value={name}
             onChange={(e) => setName(e.target.value)}
             disabled={isSaving}

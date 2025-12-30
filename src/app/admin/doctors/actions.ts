@@ -94,7 +94,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
     const pdfBytes = await pdfDoc.save();
 
     // 4. Upload the buffer to Supabase S3-compatible storage
-    const safeDoctorName = doctorName.replace(/[^a-zA-Z0-9]/g, '_');
+    const safeDoctorName = doctorName.replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '_');
     const fileName = `${city.toUpperCase()}_${safeDoctorName}_${Date.now()}`;
     const downloadUrl = await uploadToSupabase(Buffer.from(pdfBytes), fileName);
 
