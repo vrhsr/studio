@@ -1,6 +1,8 @@
 'use server';
-import {genkit} from 'genkit';
+import {genkit, configureGenkit} from 'genkit';
 
-export const ai = genkit({
+configureGenkit({
   enableTracingAndMetrics: true,
 });
+
+export const ai = genkit();
