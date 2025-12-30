@@ -278,7 +278,7 @@ export default function PresentationsPage() {
                             <Button 
                                 variant="outline" 
                                 size="sm" 
-                                onClick={() => window.open(`https://docs.google.com/presentation/d/&url=${encodeURIComponent(presentation.pptUrl || '')}`, '_blank')}
+                                onClick={() => window.open(`https://docs.google.com/gview?url=${encodeURIComponent(presentation.pptUrl || '')}&embedded=true`, '_blank')}
                                 disabled={!presentation.pptUrl}
                             >
                                 <Eye className="mr-2 h-4 w-4" />
