@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["https://docs.google.com"],
+    "origin": ["*"],
     "method": ["GET"],
     "maxAgeSeconds": 3600
   }
