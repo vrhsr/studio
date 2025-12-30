@@ -239,8 +239,9 @@ export async function createUser(input: CreateUserInput): Promise<CreateUserOutp
 
 
 /**
- * This flow assigns the 'admin' role to the first user.
- * It should be used ONCE and then disabled.
+ * This flow assigns the 'admin' role to any user, intended as a recovery mechanism.
+ * It's called by the "Bootstrap Admin Role" button on the UI if a user finds themselves
+ * locked out of admin functions.
  */
 const bootstrapFirstAdminFlow = ai.defineFlow(
   {
