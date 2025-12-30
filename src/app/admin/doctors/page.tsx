@@ -274,7 +274,7 @@ export default function DoctorsPage() {
             path: doctorRef.path,
         });
         errorEmitter.emit('permission-error', contextualError);
-        throw err;
+        // Do not re-throw the error here, as it will crash the component
       });
 
       toast({
