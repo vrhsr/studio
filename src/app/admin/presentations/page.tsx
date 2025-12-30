@@ -19,7 +19,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Edit } from 'lucide-react';
+import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -274,17 +274,28 @@ export default function PresentationsPage() {
                           Generate
                         </Button>
                        ) : (
-                         <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          asChild={!!presentation.pptUrl}
-                          disabled={!presentation.pptUrl}
-                        >
-                          <a href={presentation.pptUrl} download>
-                            <Download className="mr-2 h-4 w-4" />
-                            Download
-                          </a>
-                        </Button>
+                        <>
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => window.open(`https://docs.google.com/presentation/d/&url=${encodeURIComponent(presentation.pptUrl || '')}`, '_blank')}
+                                disabled={!presentation.pptUrl}
+                            >
+                                <Eye className="mr-2 h-4 w-4" />
+                                View
+                            </Button>
+                            <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                asChild={!!presentation.pptUrl}
+                                disabled={!presentation.pptUrl}
+                            >
+                                <a href={presentation.pptUrl} download>
+                                <Download className="mr-2 h-4 w-4" />
+                                Download
+                                </a>
+                            </Button>
+                        </>
                        )}
                        <DropdownMenu>
                           <DropdownMenuTrigger asChild>
