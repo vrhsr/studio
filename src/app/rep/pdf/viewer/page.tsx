@@ -6,13 +6,16 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader, Expand, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { GlobalWorkerOptions } from 'pdfjs-dist/build/pdf';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+// PDF.js
+import * as pdfjsLib from 'pdfjs-dist/build/pdf';
+import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
+
+// getDocument function
+const { getDocument } = pdfjsLib;
 
 // Worker setup
-GlobalWorkerOptions.workerSrc = `${window.location.origin}/pdf.worker.min.js`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
 
-const { getDocument } = pdfjsLib;
 
 function PDFError({ message }: { message: string }) {
     return (
@@ -29,7 +32,7 @@ function PDFError({ message }: { message: string }) {
     )
 }
 
-function PDFPresentation() {
+function PDFViewer() {
   const searchParams = useSearchParams();
   const pdfUrl = searchParams.get('url');
 
@@ -70,6 +73,7 @@ function PDFPresentation() {
         setIsLoading(false);
         return;
     }
+    
     const loadingTask = getDocument({ url: pdfUrl, withCredentials: false });
     
     loadingTask.promise.then(
@@ -137,7 +141,7 @@ function PDFPresentation() {
     return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader className="h-10 w-10 animate-spin text-primary" />
-            <p className="ml-4 text-lg text-muted-foreground">Loading Presentation...</p>
+            <p className="ml-4 text-lg text-muted-foreground">Loading PDF...</p>
         </div>
     );
   }
@@ -191,7 +195,7 @@ function PDFPresentation() {
 export default function PDFViewerPage() {
     return (
         <Suspense fallback={<div>Loading...</div>}>
-            <PDFPresentation />
+            <PDFViewer />
         </Suspense>
     )
 }
