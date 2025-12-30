@@ -42,18 +42,28 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
+  const [role, setRole] = React.useState<'admin' | 'rep'>('rep');
   const [city, setCity] = React.useState<string | undefined>(defaultCity);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
 
   const { toast } = useToast();
+  
+  // When role changes, if it becomes admin, clear the city.
+  React.useEffect(() => {
+    if (role === 'admin') {
+      setCity(undefined);
+    } else if (defaultCity) {
+      setCity(defaultCity);
+    }
+  }, [role, defaultCity]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!city) {
+    if (role === 'rep' && !city) {
         toast({
             variant: 'destructive',
-            title: 'City is required',
+            title: 'City is required for Representatives',
             description: 'Please select a city for the representative.',
         })
         return;
@@ -64,11 +74,14 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
         name,
         email,
         phone,
-        city,
-        role: 'rep',
+        city: role === 'rep' ? city! : 'N/A', // City is not applicable for admins
+        role,
       });
+      
+      const roleName = role === 'admin' ? 'Admin' : 'Representative';
+      
       toast({
-        title: 'Representative Created',
+        title: `${roleName} Created`,
         description: (
           <div>
             <p>{name} has been added. Their temporary password is:</p>
@@ -77,21 +90,24 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
             </p>
             <p>They should change this after their first login.</p>
           </div>
-        )
+        ),
+        duration: 15000, // Give user more time to copy password
       });
+
       onRepAdded();
       setIsDialogOpen(false); // Close the dialog
       // Reset form
       setName('');
       setEmail('');
       setPhone('');
-      if (!defaultCity) setCity(undefined);
+      setRole('rep');
+      setCity(defaultCity || undefined);
 
     } catch (err: any) {
       console.error(err);
       toast({
         variant: 'destructive',
-        title: 'Failed to create representative',
+        title: `Failed to create ${role}`,
         description: err.message || 'An unknown error occurred.',
       });
     } finally {
@@ -104,17 +120,17 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
       <DialogTrigger asChild>{triggerButton}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add New Representative</DialogTitle>
+          <DialogTitle>Add New User</DialogTitle>
           <DialogDescription>
-            Enter the details for the new representative. Their account will be
+            Enter the details for the new user. Their account will be
             created with a temporary password.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label htmlFor="rep-name">Representative Name</Label>
+            <Label htmlFor="user-name">Full Name</Label>
             <Input
-              id="rep-name"
+              id="user-name"
               placeholder="e.g., John Doe"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -122,9 +138,9 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
             />
           </div>
           <div>
-            <Label htmlFor="rep-email">Email Address</Label>
+            <Label htmlFor="user-email">Email Address</Label>
             <Input
-              id="rep-email"
+              id="user-email"
               type="email"
               placeholder="e.g., john.doe@example.com"
               value={email}
@@ -133,9 +149,9 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
             />
           </div>
           <div>
-            <Label htmlFor="rep-phone">Phone Number</Label>
+            <Label htmlFor="user-phone">Phone Number</Label>
             <Input
-              id="rep-phone"
+              id="user-phone"
               placeholder="+91 12345 67890"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -143,21 +159,35 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
             />
           </div>
            <div>
-            <Label htmlFor="rep-city">City</Label>
-            <Select value={city} onValueChange={(value) => setCity(value)} disabled={!!defaultCity}>
-                <SelectTrigger id="rep-city">
-                    <SelectValue placeholder="Select a city" />
+            <Label htmlFor="user-role">Role</Label>
+            <Select value={role} onValueChange={(value: 'admin' | 'rep') => setRole(value)}>
+                <SelectTrigger id="user-role">
+                    <SelectValue placeholder="Select a role" />
                 </SelectTrigger>
                 <SelectContent>
-                    {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
-                    {cities?.map((c) => (
-                        <SelectItem key={c.id} value={c.name}>
-                        {c.name}
-                        </SelectItem>
-                    ))}
+                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="rep">Representative</SelectItem>
                 </SelectContent>
             </Select>
           </div>
+           {role === 'rep' && (
+            <div>
+              <Label htmlFor="rep-city">City</Label>
+              <Select value={city} onValueChange={(value) => setCity(value)} disabled={!!defaultCity}>
+                  <SelectTrigger id="rep-city">
+                      <SelectValue placeholder="Select a city" />
+                  </SelectTrigger>
+                  <SelectContent>
+                      {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
+                      {cities?.map((c) => (
+                          <SelectItem key={c.id} value={c.name}>
+                          {c.name}
+                          </SelectItem>
+                      ))}
+                  </SelectContent>
+              </Select>
+            </div>
+           )}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" type="button">
@@ -166,12 +196,12 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
             </DialogClose>
             <Button
               type="submit"
-              disabled={isSubmitting || !name || !email || !phone || !city || isLoadingCities}
+              disabled={isSubmitting || !name || !email || !phone || (role === 'rep' && !city) || isLoadingCities}
             >
               {isSubmitting && (
                 <Loader className="mr-2 h-4 w-4 animate-spin" />
               )}
-              {isSubmitting ? 'Creating...' : 'Create Representative'}
+              {isSubmitting ? 'Creating...' : 'Create User'}
             </Button>
           </DialogFooter>
         </form>
