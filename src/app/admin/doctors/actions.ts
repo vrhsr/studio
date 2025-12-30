@@ -135,16 +135,16 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
 
       // If this is the last slide (Thank You slide), add the doctor's name
       if (slide.number === 34) {
-          const personalizedText = `Thank you, ${doctorName}`;
-          const fontSize = 30;
+          const personalizedText = doctorName;
+          const fontSize = 42;
           const textWidth = helveticaFont.widthOfTextAtSize(personalizedText, fontSize);
           
           page.drawText(personalizedText, {
               x: (page.getWidth() - textWidth) / 2,
-              y: 120, // Position it towards the bottom
+              y: 280, // Position it below the main "THANK YOU DOCTOR" text
               font: helveticaFont,
               size: fontSize,
-              color: rgb(0.1, 0.1, 0.1), // A dark grey color
+              color: rgb(0, 102/255, 204/255), // Royal Blue: #0066CC
           });
       }
     }
