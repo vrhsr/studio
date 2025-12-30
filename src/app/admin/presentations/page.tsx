@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useTransition } from 'react';
 import {
   Card,
   CardContent,
@@ -19,12 +19,19 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Search, Loader, FileQuestion, RefreshCcw } from 'lucide-react';
+import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Edit } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
-import { useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, Timestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
+import { autoGeneratePPT } from '@/ai/flows/ppt-auto-generation';
+import { useToast } from '@/hooks/use-toast';
+import { allSlides } from '@/lib/slides';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 type Presentation = { 
   doctorId: string;
@@ -33,21 +40,30 @@ type Presentation = {
   updatedAt: Timestamp;
   updatedBy: string;
   dirty: boolean;
+  error?: string;
 };
 
 type Doctor = {
+  id: string;
   name: string;
   city: string;
+  selectedSlides: number[];
 };
 
 type EnrichedPresentation = WithId<Presentation> & {
   doctorName?: string;
+  doctorSlides?: number[];
 };
 
 
 export default function PresentationsPage() {
   const [searchTerm, setSearchTerm] = useState('');
+  const [isGenerating, startTransition] = useTransition();
+  const [generatingId, setGeneratingId] = useState<string | null>(null);
+
   const firestore = useFirestore();
+  const { user: adminUser } = useUser();
+  const { toast } = useToast();
 
   const presentationsQuery = useMemoFirebase(() => 
     firestore ? collection(firestore, 'presentations') : null, 
@@ -64,21 +80,25 @@ export default function PresentationsPage() {
   const isLoading = isLoadingPresentations || isLoadingDoctors;
 
   const doctorsMap = useMemo(() => {
-    if (!doctors) return new Map<string, string>();
-    return new Map(doctors.map(doc => [doc.id, doc.name]));
+    if (!doctors) return new Map<string, Omit<Doctor, 'id'>>();
+    return new Map(doctors.map(doc => [doc.id, { name: doc.name, city: doc.city, selectedSlides: doc.selectedSlides }]));
   }, [doctors]);
 
   const enrichedPresentations = useMemo(() => {
     if (!presentations) return [];
     
-    const enriched = presentations.map(p => ({
-      ...p,
-      doctorName: doctorsMap.get(p.doctorId) || 'Unknown Doctor'
-    }));
+    const enriched = presentations.map(p => {
+      const doctorInfo = doctorsMap.get(p.doctorId);
+      return {
+        ...p,
+        doctorName: doctorInfo?.name || 'Unknown Doctor',
+        doctorSlides: doctorInfo?.selectedSlides || []
+      }
+    });
 
     if (searchTerm) {
         return enriched.filter(p => 
-            p.doctorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (p.doctorName && p.doctorName.toLowerCase().includes(searchTerm.toLowerCase())) ||
             p.city.toLowerCase().includes(searchTerm.toLowerCase())
         );
     }
@@ -87,7 +107,13 @@ export default function PresentationsPage() {
   }, [presentations, doctorsMap, searchTerm]);
 
   const getStatusBadge = (presentation: EnrichedPresentation) => {
-    if (presentation.dirty) {
+     if (isGenerating && generatingId === presentation.id) {
+        return <Badge variant="default" className="bg-blue-600">Generating...</Badge>
+     }
+     if (presentation.error) {
+        return <Badge variant="destructive">Failed</Badge>;
+     }
+     if (presentation.dirty) {
         return <Badge variant="secondary">Pending Generation</Badge>;
     }
     if (presentation.pptUrl) {
@@ -96,11 +122,81 @@ export default function PresentationsPage() {
     return <Badge variant="outline">Unknown</Badge>;
   }
 
-  const handleGenerate = (presentationId: string) => {
-    // Placeholder for triggering regeneration flow
-    console.log(`Triggering regeneration for presentation ${presentationId}`);
-    // In a real scenario, this would call a Genkit flow.
+  const handleGenerate = async (presentation: EnrichedPresentation) => {
+    if (!firestore || !presentation.doctorSlides) {
+        toast({ title: 'Error', description: 'Missing required data to generate.', variant: 'destructive'});
+        return;
+    }
+
+    setGeneratingId(presentation.id);
+    startTransition(async () => {
+        try {
+            const slideUrls = presentation.doctorSlides
+              .map(slideNum => allSlides.find(s => s.number === slideNum)?.url)
+              .filter((url): url is string => !!url);
+            
+            if (slideUrls.length === 0) {
+              throw new Error('No valid slide URLs found for the selected slide numbers.');
+            }
+
+            // Call the Genkit flow
+            const result = await autoGeneratePPT({
+                doctorId: presentation.doctorId,
+                slideUrls: slideUrls,
+            });
+
+            // Update the presentation document in Firestore
+            const presentationRef = doc(firestore, 'presentations', presentation.id);
+            await updateDoc(presentationRef, {
+                pptUrl: result.pptUrl,
+                dirty: false,
+                error: null, // Clear any previous error
+                updatedAt: Timestamp.now()
+            }).catch(err => {
+                const contextualError = new FirestorePermissionError({ operation: 'update', path: presentationRef.path });
+                errorEmitter.emit('permission-error', contextualError);
+                throw err;
+            });
+
+            toast({ title: 'Success', description: `Presentation for ${presentation.doctorName} generated.`});
+        } catch (err: any) {
+            console.error("Error generating presentation:", err);
+            toast({ title: 'Generation Failed', description: err.message || 'An unknown error occurred.', variant: 'destructive'});
+            // Log the error to the document
+             const presentationRef = doc(firestore, 'presentations', presentation.id);
+             await updateDoc(presentationRef, { error: err.message || 'Unknown error' });
+        } finally {
+            setGeneratingId(null);
+        }
+    });
   }
+  
+  const handleRegenerate = async (presentation: EnrichedPresentation) => {
+    if (!firestore || !adminUser) return;
+
+    const presentationRef = doc(firestore, 'presentations', presentation.id);
+    const updateData = {
+      dirty: true,
+      updatedAt: Timestamp.now(),
+      updatedBy: adminUser.uid,
+      error: null,
+    };
+    try {
+      await updateDoc(presentationRef, updateData).catch(err => {
+        const contextualError = new FirestorePermissionError({ operation: 'update', path: presentationRef.path, requestResourceData: updateData });
+        errorEmitter.emit('permission-error', contextualError);
+        throw err;
+      });
+      toast({
+        title: 'Marked for Regeneration',
+        description: `Presentation for ${presentation.doctorName} is now pending generation.`
+      });
+    } catch(err) {
+      console.error("Error marking for regeneration:", err);
+      toast({ title: 'Error', description: 'Could not mark for regeneration.', variant: 'destructive' });
+    }
+  }
+
 
   return (
     <div className="space-y-6">
@@ -162,29 +258,51 @@ export default function PresentationsPage() {
                     <TableCell>
                         {getStatusBadge(presentation)}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        asChild={!!presentation.pptUrl}
-                        disabled={!presentation.pptUrl}
-                      >
-                        <a href={presentation.pptUrl} download>
-                          <Download className="mr-2 h-4 w-4" />
-                          Download
-                        </a>
-                      </Button>
-                       {presentation.dirty && (
+                    <TableCell className="text-right space-x-2">
+                       {presentation.dirty || presentation.error ? (
                          <Button 
                             variant="secondary" 
                             size="sm" 
-                            onClick={() => handleGenerate(presentation.id)}
-                            className="ml-2"
+                            onClick={() => handleGenerate(presentation)}
+                            disabled={isGenerating}
                         >
-                          <RefreshCcw className="mr-2 h-4 w-4" />
+                          {isGenerating && generatingId === presentation.id ? (
+                            <Loader className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                             <RefreshCcw className="mr-2 h-4 w-4" />
+                          )}
                           Generate
                         </Button>
+                       ) : (
+                         <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          asChild={!!presentation.pptUrl}
+                          disabled={!presentation.pptUrl}
+                        >
+                          <a href={presentation.pptUrl} download>
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                          </a>
+                        </Button>
                        )}
+                       <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0" disabled={isGenerating}>
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem 
+                                onClick={() => handleRegenerate(presentation)}
+                                disabled={presentation.dirty}
+                            >
+                              <RefreshCcw className="mr-2 h-4 w-4" /> Regenerate
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))
@@ -216,3 +334,4 @@ export default function PresentationsPage() {
   );
 }
 
+    
