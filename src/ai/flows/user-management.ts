@@ -1,303 +1,208 @@
 'use server';
-
 /**
- * @fileOverview This file contains secure, server-side Genkit flows for user management.
- * These flows use the Firebase Admin SDK, which has the necessary elevated privileges to perform
- * administrative actions like creating users or changing their roles. Client-side code CANNOT
- * perform these actions directly.
+ * @fileOverview User management flows for creating users, assigning roles, and other admin tasks.
+ * These flows use the Firebase Admin SDK to perform privileged operations.
  *
- * The key security mechanism is Firebase Custom Claims. We attach a 'role' and 'city' to a
- * user's authentication token. These claims are then read by Firestore Security Rules to
- * grant or deny access to data, ensuring a robust, server-enforced security model.
- *
- * Flows exported:
- * - setUserRole: Sets a custom claim 'role' on a user's Auth token.
- * - setUserCity: Sets a custom claim 'city' on a user's Auth token (for reps).
- * - listAllUsers: Securely lists all users from Firebase Auth for the admin panel.
- * - createUser: Creates a new user with an email/password, sets their initial custom claims,
- *   and creates their profile document in Firestore.
- * - deleteUser: Deletes a user from Auth and Firestore.
+ * - createUser - Creates a new Firebase user and sets their custom claims.
+ * - setUserRole - Sets the role ('admin' or 'rep') for a given user.
+ * - setUserCity - Sets the assigned city for a given user.
+ * - listAllUsers - Retrieves a list of all users with their roles and cities.
+ * - deleteUser - Permanently deletes a user from Firebase Authentication.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
 import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
+import { z } from 'genkit';
+import { onFlow } from 'genkit/flow';
 
-// Define Zod schemas for input and output types
+// Define Zod schemas for input validation
+const CreateUserInputSchema = z.object({
+  name: z.string().min(1, { message: 'Display name is required.' }),
+  email: z.string().email({ message: 'A valid email is required.' }),
+  phone: z.string().min(10, { message: 'Phone number is required.' }),
+  role: z.enum(['admin', 'rep']),
+  city: z.string(),
+});
+export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
+
 const SetUserRoleInputSchema = z.object({
-  uid: z.string().describe('The unique ID of the user.'),
-  role: z.enum(['admin', 'rep']).describe("The role to assign: 'admin' or 'rep'."),
+  uid: z.string(),
+  role: z.enum(['admin', 'rep']),
 });
 export type SetUserRoleInput = z.infer<typeof SetUserRoleInputSchema>;
 
 const SetUserCityInputSchema = z.object({
-  uid: z.string().describe('The unique ID of the user.'),
-  city: z.string().describe('The city to assign to the user.'),
+  uid: z.string(),
+  city: z.string(),
 });
 export type SetUserCityInput = z.infer<typeof SetUserCityInputSchema>;
 
-const CreateUserInputSchema = z.object({
-    name: z.string(),
-    email: z.string().email(),
-    phone: z.string(),
-    city: z.string(),
-    role: z.enum(['admin', 'rep']),
-});
-export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
-
-const CreateUserOutputSchema = z.object({
-    uid: z.string(),
-    temporaryPassword: z.string(),
-});
-export type CreateUserOutput = z.infer<typeof CreateUserOutputSchema>;
-
 const DeleteUserInputSchema = z.object({
-  uid: z.string().describe('The unique ID of the user to delete.'),
+  uid: z.string(),
 });
 export type DeleteUserInput = z.infer<typeof DeleteUserInputSchema>;
 
+const RoleUserSchema = z.object({
+    uid: z.string(),
+    email: z.string().optional(),
+    displayName: z.string().optional(),
+    phone: z.string().optional(),
+    role: z.enum(['admin', 'rep']).optional(),
+    city: z.string().optional(),
+});
+type RoleUser = z.infer<typeof RoleUserSchema>;
+
+// A temporary, randomly generated password for new users.
+function generateTemporaryPassword(): string {
+  return Math.random().toString(36).slice(-8);
+}
+
+
 /**
- * A secure flow to set a custom role on a Firebase user.
- * This should be protected and only accessible by admins.
+ * Flow to create a new user.
+ * This flow generates a temporary password and sets custom claims for role and city.
  */
-const setUserRoleFlow = ai.defineFlow(
+export const createUser = onFlow(
   {
-    name: 'setUserRoleFlow',
+    name: 'createUser',
+    inputSchema: CreateUserInputSchema,
+    outputSchema: z.object({
+      uid: z.string(),
+      temporaryPassword: z.string(),
+    }),
+  },
+  async (input) => {
+    const temporaryPassword = generateTemporaryPassword();
+
+    // Create the user in Firebase Auth
+    const userRecord = await adminAuth.createUser({
+      email: input.email,
+      phoneNumber: input.phone,
+      password: temporaryPassword,
+      displayName: input.name,
+      emailVerified: false, // Can be set to true if you have a verification flow
+      disabled: false,
+    });
+
+    // Set custom claims for role-based access control
+    await adminAuth.setCustomUserClaims(userRecord.uid, {
+      role: input.role,
+      city: input.city,
+    });
+    
+    // Also save user details to Firestore for easier querying/listing
+    const userDocRef = adminFirestore.collection('users').doc(userRecord.uid);
+    await userDocRef.set({
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        role: input.role,
+        city: input.city,
+        active: true,
+    });
+
+
+    return {
+      uid: userRecord.uid,
+      temporaryPassword: temporaryPassword,
+    };
+  }
+);
+
+
+/**
+ * Flow to set a user's role.
+ */
+export const setUserRole = onFlow(
+  {
+    name: 'setUserRole',
     inputSchema: SetUserRoleInputSchema,
-    outputSchema: z.object({ success: z.boolean() }),
+    outputSchema: z.void(),
   },
   async ({ uid, role }) => {
-    try {
-      // Get existing claims to avoid overwriting them
-      const userRecord = await adminAuth.getUser(uid);
-      const currentClaims = userRecord.customClaims || {};
+    const user = await adminAuth.getUser(uid);
+    const claims = user.customClaims || {};
+    
+    await adminAuth.setCustomUserClaims(uid, { ...claims, role });
 
-      const newClaims: Record<string, any> = { ...currentClaims, role };
-      
-      // If role is changing to admin, we remove city from claims
-      if (role === 'admin') {
-        delete newClaims.city;
-      }
-      
-      // Set the new claims in Auth
-      await adminAuth.setCustomUserClaims(uid, newClaims);
-      
-      // Update the user's document in Firestore
-      const updateData: {role: 'admin' | 'rep', city?: any} = { role };
-      if (role === 'admin') {
-        // If role is admin, remove the city field from Firestore as well.
-        updateData.city = adminFirestore.FieldValue.delete();
-      }
-      await adminFirestore.collection('users').doc(uid).set(updateData, { merge: true });
-      
-      // Invalidate the user's existing tokens to force a refresh on the client.
-      await adminAuth.revokeRefreshTokens(uid);
+    // Update Firestore as well
+    const userDocRef = adminFirestore.collection('users').doc(uid);
+    await userDocRef.update({ role });
 
-      console.log(`Successfully set role '${role}' for user ${uid}`);
-      return { success: true };
-    } catch (error: any) {
-      console.error('Error setting custom claim:', error);
-       if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to set role: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
-      }
-      throw new Error(`Failed to set user role: ${error.message}`);
-    }
+    // Invalidate existing sessions to force re-authentication with new claims
+    await adminAuth.revokeRefreshTokens(uid);
   }
 );
-export async function setUserRole(input: SetUserRoleInput): Promise<{success: boolean}> {
-    return setUserRoleFlow(input);
-}
-
 
 /**
- * A secure flow to set a custom city claim on a Firebase user.
+ * Flow to set a user's city.
  */
-const setUserCityFlow = ai.defineFlow(
+export const setUserCity = onFlow(
   {
-    name: 'setUserCityFlow',
+    name: 'setUserCity',
     inputSchema: SetUserCityInputSchema,
-    outputSchema: z.object({ success: z.boolean() }),
+    outputSchema: z.void(),
   },
   async ({ uid, city }) => {
-    try {
-      // Get existing claims to avoid overwriting them
-      const userRecord = await adminAuth.getUser(uid);
-      const currentClaims = userRecord.customClaims || {};
+    const user = await adminAuth.getUser(uid);
+    const claims = user.customClaims || {};
 
-      // Set the new city claim in Auth
-      await adminAuth.setCustomUserClaims(uid, { ...currentClaims, city });
+    await adminAuth.setCustomUserClaims(uid, { ...claims, city });
 
-      // Update the user's document in Firestore
-      await adminFirestore.collection('users').doc(uid).set({ city }, { merge: true });
-      
-      // Invalidate the user's existing tokens to force a refresh on the client.
-      await adminAuth.revokeRefreshTokens(uid);
-
-      console.log(`Successfully set city '${city}' for user ${uid}`);
-      return { success: true };
-    } catch (error: any) {
-      console.error('Error setting city claim:', error);
-       if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to set city: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
-      }
-      throw new Error(`Failed to set user city: ${error.message}`);
-    }
+    // Update Firestore as well
+    const userDocRef = adminFirestore.collection('users').doc(uid);
+    await userDocRef.update({ city });
+    
+    // Invalidate existing sessions to force re-authentication with new claims
+    await adminAuth.revokeRefreshTokens(uid);
   }
 );
-export async function setUserCity(input: SetUserCityInput): Promise<{success: boolean}> {
-    return setUserCityFlow(input);
-}
-
 
 /**
- * A secure flow to list all users from Firebase Authentication.
- * This should also be protected and only accessible by admins.
+ * Flow to list all users with their custom claims.
  */
-const listAllUsersFlow = ai.defineFlow(
+export const listAllUsers = onFlow(
   {
-    name: 'listAllUsersFlow',
-    outputSchema: z.array(z.object({
-      uid: z.string(),
-      email: z.string().optional(),
-      displayName: z.string().optional(),
-      phone: z.string().optional(),
-      role: z.enum(['admin', 'rep']).optional(),
-      city: z.string().optional(),
-    })),
+    name: 'listAllUsers',
+    inputSchema: z.void(),
+    outputSchema: z.array(RoleUserSchema),
   },
   async () => {
-    try {
-      const userRecords = await adminAuth.listUsers();
-      
-      const userDocs = await adminFirestore.collection('users').get();
-      const userDocsData = new Map(userDocs.docs.map(doc => [doc.id, doc.data()]));
+    const users: RoleUser[] = [];
+    let pageToken;
 
-      const users = userRecords.users.map(user => {
-        const firestoreUser = userDocsData.get(user.uid);
-        return {
-          uid: user.uid,
-          email: user.email,
-          displayName: firestoreUser?.name || user.displayName,
-          phone: firestoreUser?.phone || user.phoneNumber,
-          role: (firestoreUser?.role as 'admin' | 'rep' | undefined),
-          city: (firestoreUser?.city as string | undefined),
-        };
+    do {
+      const listUsersResult = await adminAuth.listUsers(1000, pageToken);
+      listUsersResult.users.forEach((userRecord) => {
+        users.push({
+          uid: userRecord.uid,
+          email: userRecord.email,
+          displayName: userRecord.displayName,
+          phone: userRecord.phoneNumber,
+          role: userRecord.customClaims?.['role'] as 'admin' | 'rep' | undefined,
+          city: userRecord.customClaims?.['city'] as string | undefined,
+        });
       });
+      pageToken = listUsersResult.pageToken;
+    } while (pageToken);
 
-      return users;
-    } catch (error: any)
+    return users;
+  }
+);
+
+/**
+ * Flow to delete a user.
+ */
+export const deleteUser = onFlow(
     {
-      console.error('Error listing users:', error);
-      if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to list users: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment has the necessary IAM roles.');
-      }
-      throw new Error(`Failed to list users: ${error.message}`);
+        name: 'deleteUser',
+        inputSchema: DeleteUserInputSchema,
+        outputSchema: z.void(),
+    },
+    async ({ uid }) => {
+        // Delete from Firestore first
+        await adminFirestore.collection('users').doc(uid).delete();
+        // Then delete from Firebase Auth
+        await adminAuth.deleteUser(uid);
     }
-  }
 );
-
-export async function listAllUsers() {
-    return listAllUsersFlow();
-}
-
-/**
- * Creates a new user with email/password, sets custom claims, and creates a Firestore user profile.
- */
-const createUserFlow = ai.defineFlow(
-  {
-    name: 'createUserFlow',
-    inputSchema: CreateUserInputSchema,
-    outputSchema: CreateUserOutputSchema,
-  },
-  async ({ email, name, phone, city, role }) => {
-    try {
-      // 1. Create the user in Firebase Auth
-      // A temporary, secure random password is created for the user.
-      const temporaryPassword = Math.random().toString(36).slice(-8);
-      const userRecord = await adminAuth.createUser({
-        email,
-        password: temporaryPassword,
-        displayName: name,
-        phoneNumber: phone,
-      });
-      const { uid } = userRecord;
-
-      // 2. Set custom claims for role and city
-      await adminAuth.setCustomUserClaims(uid, { role, city: role === 'rep' ? city : undefined });
-
-      // 3. Create a corresponding user document in Firestore
-      await adminFirestore.collection('users').doc(uid).set({
-        name,
-        email,
-        phone,
-        city: role === 'rep' ? city : 'N/A',
-        role,
-        active: true, // Default to active
-      });
-
-      console.log(`Successfully created user ${uid} with role '${role}' and city '${city}'`);
-      console.log(`User ${email} created with temporary password: ${temporaryPassword}. They should reset it.`);
-
-      return { uid, temporaryPassword };
-    } catch (error: any) {
-      console.error('Error creating new user:', error);
-      if (error.code === 'auth/email-already-exists') {
-        throw new Error('A user with this email address already exists.');
-      }
-      if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-        throw new Error('Failed to create user: The backend is not authenticated or lacks permissions. This is likely due to missing or misconfigured Google Application Credentials. Please ensure your server environment is properly authenticated with Google Cloud and has the necessary IAM roles.');
-      }
-      throw new Error(`Failed to create user: ${error.message}`);
-    }
-  }
-);
-
-export async function createUser(input: CreateUserInput): Promise<CreateUserOutput> {
-  return createUserFlow(input);
-}
-
-
-/**
- * Deletes a user from Firebase Authentication and their corresponding Firestore document.
- */
-const deleteUserFlow = ai.defineFlow(
-  {
-    name: 'deleteUserFlow',
-    inputSchema: DeleteUserInputSchema,
-    outputSchema: z.object({ success: z.boolean() }),
-  },
-  async ({ uid }) => {
-    try {
-      // 1. Delete user from Firebase Authentication
-      await adminAuth.deleteUser(uid);
-      console.log(`Successfully deleted user ${uid} from Firebase Auth.`);
-
-      // 2. Delete user document from Firestore
-      await adminFirestore.collection('users').doc(uid).delete();
-      console.log(`Successfully deleted user document for ${uid} from Firestore.`);
-
-      return { success: true };
-    } catch (error: any) {
-      console.error('Error deleting user:', error);
-      if (error.code === 'auth/user-not-found') {
-        // If user doesn't exist in Auth, still try to delete from Firestore
-        try {
-          await adminFirestore.collection('users').doc(uid).delete();
-          console.log(`User ${uid} not in Auth, but deleted from Firestore.`);
-          return { success: true }; // Consider it a success if the user is gone
-        } catch (dbError: any) {
-            console.error(`Error deleting Firestore doc for non-existent user ${uid}:`, dbError);
-            throw new Error(`Failed to delete user: ${dbError.message}`);
-        }
-      }
-       if (error.code === 'auth/internal-error' || error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
-          throw new Error('Failed to delete user: The backend is not authenticated or lacks permissions. Ensure your server environment has valid Google Application Credentials.');
-      }
-      throw new Error(`Failed to delete user: ${error.message}`);
-    }
-  }
-);
-
-export async function deleteUser(input: DeleteUserInput): Promise<{ success: boolean }> {
-  return deleteUserFlow(input);
-}
