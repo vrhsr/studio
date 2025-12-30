@@ -11,11 +11,11 @@ import { Stethoscope } from 'lucide-react';
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-md border-border shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-background to-blue-50">
+      <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Stethoscope className="h-8 w-8 text-primary" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Stethoscope className="h-8 w-8" />
           </div>
           <CardTitle className="font-headline text-3xl">SPICASG Portal</CardTitle>
           <CardDescription>

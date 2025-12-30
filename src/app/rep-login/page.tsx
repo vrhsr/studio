@@ -101,12 +101,12 @@ export default function RepLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="relative w-full max-w-md border-border shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-background to-blue-50">
+      <Card className="relative w-full max-w-md shadow-2xl">
         <Button
           variant="ghost"
           size="icon"
-          className="absolute left-4 top-4"
+          className="absolute left-4 top-4 text-muted-foreground"
           asChild
         >
           <Link href="/">
@@ -115,8 +115,8 @@ export default function RepLoginPage() {
           </Link>
         </Button>
         <CardHeader className="pt-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Stethoscope className="h-8 w-8 text-primary" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Stethoscope className="h-8 w-8" />
           </div>
           <CardTitle className="font-headline text-3xl">
             Representative Login

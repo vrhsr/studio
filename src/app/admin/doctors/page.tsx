@@ -16,7 +16,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft, Loader } from 'lucide-react';
+import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft, Loader, FileQuestion, RefreshCcw } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -38,7 +38,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import React from 'react';
+import React, {useTransition} from 'react';
 import { Badge } from '@/components/ui/badge';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -69,7 +69,7 @@ type Presentation = {
 };
 
 type EnrichedDoctor = WithId<Doctor> & {
-    presentationStatus?: 'ready' | 'pending' | 'error' | 'generating';
+    presentationStatus?: 'ready' | 'pending' | 'error' | 'generating' | 'not-generated';
 };
 
 export default function DoctorsPage() {
@@ -81,7 +81,7 @@ export default function DoctorsPage() {
 
   const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
   const [doctorToDelete, setDoctorToDelete] = React.useState<WithId<Doctor> | null>(null);
-  const [isSubmitting, setIsSubmitting] = React.useState<string | null>(null); // 'add', 'edit-slides', 'delete', 'generate-<id>'
+  const [isSubmitting, setIsSubmitting] = React.useState<string | null>(null);
 
   const doctorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -150,7 +150,7 @@ export default function DoctorsPage() {
 
     return doctors.map(doctor => {
         const presentation = presentationMap.get(doctor.id);
-        let status: EnrichedDoctor['presentationStatus'];
+        let status: EnrichedDoctor['presentationStatus'] = 'not-generated';
         
         if (isSubmitting === `generate-${doctor.id}`) {
             status = 'generating';
@@ -170,13 +170,13 @@ export default function DoctorsPage() {
   const getStatusBadge = (status?: EnrichedDoctor['presentationStatus']) => {
     switch (status) {
       case 'ready':
-        return <Badge variant="default">Ready</Badge>;
+        return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
       case 'pending':
-        return <Badge variant="secondary">Pending</Badge>;
+        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
       case 'error':
         return <Badge variant="destructive">Error</Badge>;
       case 'generating':
-        return <Badge variant="default" className="bg-blue-600">Generating...</Badge>;
+        return <Badge className="bg-blue-100 text-blue-800 animate-pulse">Generating...</Badge>;
       default:
         return <Badge variant="outline">Not Generated</Badge>;
     }
@@ -224,7 +224,7 @@ export default function DoctorsPage() {
     setIsSubmitting('edit-slides');
     try {
         const doctorRef = doc(firestore, 'doctors', editDoctor.id);
-        const updatedData = { selectedSlides: slides };
+        const updatedData = { selectedSlides: slides, dirty: true };
         
         await updateDoc(doctorRef, updatedData).catch(err => {
             const contextualError = new FirestorePermissionError({
@@ -279,7 +279,6 @@ export default function DoctorsPage() {
               path: doctorRef.path,
           });
           errorEmitter.emit('permission-error', contextualError);
-          throw err;
         });
 
         toast({
@@ -328,9 +327,9 @@ export default function DoctorsPage() {
           }
         />
       </div>
-      <Card>
+      <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle className="font-headline">Doctors List</CardTitle>
+          <CardTitle>Doctors List</CardTitle>
         </CardHeader>
         <CardContent>
             {isLoading ? (
@@ -350,7 +349,7 @@ export default function DoctorsPage() {
                 <TableHead>City</TableHead>
                 <TableHead>Assigned Slides</TableHead>
                 <TableHead>Presentation Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -358,9 +357,21 @@ export default function DoctorsPage() {
                 <TableRow key={doctor.id} className={!!isSubmitting ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
-                  <TableCell>{doctor.selectedSlides.join(', ')}</TableCell>
+                  <TableCell className="text-muted-foreground text-xs max-w-xs truncate">{doctor.selectedSlides.join(', ')}</TableCell>
                   <TableCell>{getStatusBadge(doctor.presentationStatus)}</TableCell>
                   <TableCell className="text-right">
+                    {doctor.presentationStatus === 'error' && (
+                        <Button 
+                            variant="secondary"
+                            size="sm"
+                            className="mr-2"
+                            onClick={() => handleGeneration(doctor.id, doctor.name, doctor.city, doctor.selectedSlides)}
+                            disabled={!!isSubmitting}
+                        >
+                            <RefreshCcw className="mr-2 h-4 w-4" />
+                            Retry
+                        </Button>
+                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0" disabled={!!isSubmitting}>
@@ -386,8 +397,14 @@ export default function DoctorsPage() {
                 </TableRow>
               )) : (
                 <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                        No doctors found.
+                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground">
+                       <div className="flex flex-col items-center justify-center">
+                            <FileQuestion className="h-12 w-12 text-muted-foreground/50"/>
+                            <h3 className="mt-4 text-lg font-semibold">No Doctors Found</h3>
+                            <p className="mt-1 text-sm">
+                                {cityFilter ? `No doctors have been added to ${cityFilter} yet.` : "No doctors have been added yet."}
+                            </p>
+                        </div>
                     </TableCell>
                 </TableRow>
               )}
@@ -427,5 +444,3 @@ export default function DoctorsPage() {
     </div>
   );
 }
-
-    

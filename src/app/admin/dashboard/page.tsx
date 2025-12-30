@@ -208,14 +208,14 @@ export default function AdminDashboardPage() {
     error: number;
   }) => {
     if (status.error > 0) return <Badge variant="destructive">Error</Badge>;
-    if (status.pending > 0) return <Badge variant="secondary">Pending</Badge>;
-    return <Badge>Ready</Badge>;
+    if (status.pending > 0) return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+    return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
   };
 
   if (isLoading) {
     return (
       <div className="flex h-64 w-full items-center justify-center">
-        <Loader className="h-8 w-8 animate-spin" />
+        <Loader className="h-8 w-8 animate-spin text-primary" />
          <p className="ml-4 text-muted-foreground">Loading dashboard data...</p>
       </div>
     );
@@ -255,17 +255,17 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* System Status Summary */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {stats.map((stat) => (
-          <Card key={stat.title}>
+          <Card key={stat.title} className="shadow-sm hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
                 {stat.title}
               </CardTitle>
-              <stat.icon className="h-4 w-4 text-muted-foreground" />
+              <stat.icon className="h-5 w-5 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{stat.value}</div>
+              <div className="text-3xl font-bold">{stat.value}</div>
             </CardContent>
           </Card>
         ))}
@@ -273,7 +273,7 @@ export default function AdminDashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Recent Activity Log */}
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader>
             <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
@@ -305,7 +305,7 @@ export default function AdminDashboardPage() {
         </Card>
 
         {/* Doctor Overview Widget */}
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader>
             <CardTitle>Presentation Status by City</CardTitle>
           </CardHeader>
@@ -327,7 +327,7 @@ export default function AdminDashboardPage() {
                     <TableCell>{city.updated}</TableCell>
                     <TableCell>{city.pending}</TableCell>
                     <TableCell
-                      className={city.error > 0 ? 'text-destructive' : ''}
+                      className={city.error > 0 ? 'text-destructive font-bold' : ''}
                     >
                       {city.error}
                     </TableCell>

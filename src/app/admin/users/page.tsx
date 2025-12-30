@@ -267,7 +267,7 @@ export default function UsersPage() {
       return <Badge variant="destructive">Admin</Badge>;
     }
     if (role === 'rep') {
-      return <Badge variant="secondary">Representative</Badge>;
+      return <Badge className="bg-blue-100 text-blue-800">Representative</Badge>;
     }
     return <Badge variant="outline">Not Set</Badge>;
   };
@@ -282,7 +282,7 @@ export default function UsersPage() {
   
   if (currentUserRole !== 'admin') {
     return (
-        <Card>
+        <Card className="shadow-sm">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
                 <CardDescription>
@@ -309,9 +309,9 @@ export default function UsersPage() {
             } 
         />
       </div>
-      <Card>
+      <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle className="font-headline">All Users</CardTitle>
+          <CardTitle>All Users</CardTitle>
           <CardDescription>
             Assign roles and cities to users. These are enforced by Firestore security rules. A user must log out and log back in for changes to take effect.
           </CardDescription>
@@ -319,8 +319,8 @@ export default function UsersPage() {
         <CardContent>
           {isDataLoading ? (
             <div className="flex items-center justify-center gap-2 py-8">
-                <Loader className="h-5 w-5 animate-spin" />
-                <p>Loading users...</p>
+                <Loader className="h-5 w-5 animate-spin text-primary" />
+                <p className="text-muted-foreground">Loading users...</p>
             </div>
           ) : error ? (
             <div className="py-8 text-center text-destructive">{error}</div>
@@ -345,8 +345,8 @@ export default function UsersPage() {
                   return (
                     <TableRow key={user.uid}>
                       <TableCell className="font-medium">{user.displayName || 'N/A'}</TableCell>
-                      <TableCell>{user.email || 'N/A'}</TableCell>
-                      <TableCell>{user.phone || 'N/A'}</TableCell>
+                      <TableCell className="text-muted-foreground">{user.email || 'N/A'}</TableCell>
+                      <TableCell className="text-muted-foreground">{user.phone || 'N/A'}</TableCell>
                       <TableCell>
                         <Select
                           value={user.role || ''}
@@ -355,7 +355,7 @@ export default function UsersPage() {
                           }
                           disabled={!canPerformAction || isSubmitting}
                         >
-                          <SelectTrigger className="w-40">
+                          <SelectTrigger className="w-44">
                             <SelectValue placeholder="Select role...">
                               {getRoleBadge(user.role)}
                             </SelectValue>

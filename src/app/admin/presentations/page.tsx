@@ -57,7 +57,7 @@ type EnrichedPresentation = WithId<Presentation> & {
 
 export default function PresentationsPage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [isGenerating, startTransition] = useTransition();
+  const [isTransitioning, startTransition] = useTransition();
   const [generatingId, setGeneratingId] = useState<string | null>(null);
 
   const firestore = useFirestore();
@@ -107,16 +107,16 @@ export default function PresentationsPage() {
 
   const getStatusBadge = (presentation: EnrichedPresentation) => {
      if (generatingId === presentation.id) {
-        return <Badge variant="default" className="bg-blue-600">Generating...</Badge>
+        return <Badge className="bg-blue-100 text-blue-800 animate-pulse">Generating...</Badge>
      }
      if (presentation.error) {
         return <Badge variant="destructive" title={presentation.error}>Failed</Badge>;
      }
      if (presentation.dirty) {
-        return <Badge variant="secondary">Pending Generation</Badge>;
+        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
     }
     if (presentation.pdfUrl) {
-        return <Badge variant="default">Ready</Badge>;
+        return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
     }
     return <Badge variant="outline">Unknown</Badge>;
   }
@@ -201,9 +201,9 @@ export default function PresentationsPage() {
           />
         </div>
       </div>
-      <Card>
+      <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle className="font-headline">Presentations Library</CardTitle>
+          <CardTitle>Presentations Library</CardTitle>
           <CardDescription>View, download, or regenerate presentations for doctors.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -251,7 +251,7 @@ export default function PresentationsPage() {
                             variant="secondary" 
                             size="sm" 
                             onClick={() => handleGenerate(presentation)}
-                            disabled={isGenerating}
+                            disabled={isTransitioning}
                         >
                           {generatingId === presentation.id ? (
                             <Loader className="mr-2 h-4 w-4 animate-spin" />
@@ -266,7 +266,7 @@ export default function PresentationsPage() {
                                 variant="outline" 
                                 size="sm" 
                                 onClick={() => window.open(presentation.pdfUrl, '_blank')}
-                                disabled={!presentation.pdfUrl || isGenerating}
+                                disabled={!presentation.pdfUrl || isTransitioning}
                             >
                                 <Eye className="mr-2 h-4 w-4" />
                                 View
@@ -275,7 +275,7 @@ export default function PresentationsPage() {
                                 variant="default" 
                                 size="sm" 
                                 asChild={!!presentation.pdfUrl}
-                                disabled={!presentation.pdfUrl || isGenerating}
+                                disabled={!presentation.pdfUrl || isTransitioning}
                             >
                                 <a href={presentation.pdfUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
                                 <Download className="mr-2 h-4 w-4" />
@@ -286,7 +286,7 @@ export default function PresentationsPage() {
                        )}
                        <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0" disabled={isGenerating}>
+                            <Button variant="ghost" className="h-8 w-8 p-0" disabled={isTransitioning}>
                               <span className="sr-only">Open menu</span>
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
@@ -295,7 +295,7 @@ export default function PresentationsPage() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem 
                                 onClick={() => handleRegenerate(presentation)}
-                                disabled={presentation.dirty || isGenerating}
+                                disabled={presentation.dirty || isTransitioning}
                             >
                               <RefreshCcw className="mr-2 h-4 w-4" /> Mark for Regeneration
                             </DropdownMenuItem>

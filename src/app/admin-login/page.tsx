@@ -35,8 +35,6 @@ export default function AdminLoginPage() {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged will handle the user state.
-      // Redirecting optimistically. A protected route component would be better.
       router.push('/admin/dashboard');
     } catch (err: any) {
       console.error(err);
@@ -44,7 +42,7 @@ export default function AdminLoginPage() {
         case 'auth/user-not-found':
         case 'auth/wrong-password':
         case 'auth/invalid-credential':
-          setError('Invalid email or password. Please double-check your credentials. This user may not exist in your Firebase project. Please create an admin account in your Firebase console.');
+          setError('Invalid email or password. Please double-check your credentials.');
           break;
         case 'auth/invalid-email':
           setError('Please enter a valid email address.');
@@ -64,12 +62,12 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="relative w-full max-w-md border-border shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-background to-blue-50">
+      <Card className="relative w-full max-w-md shadow-2xl">
         <Button
           variant="ghost"
           size="icon"
-          className="absolute left-4 top-4"
+          className="absolute left-4 top-4 text-muted-foreground"
           asChild
         >
           <Link href="/">
@@ -78,8 +76,8 @@ export default function AdminLoginPage() {
           </Link>
         </Button>
         <CardHeader className="pt-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Stethoscope className="h-8 w-8 text-primary" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Stethoscope className="h-8 w-8" />
           </div>
           <CardTitle className="font-headline text-3xl">Admin Login</CardTitle>
           <CardDescription>
@@ -95,7 +93,6 @@ export default function AdminLoginPage() {
                 type="email"
                 placeholder="admin@example.com"
                 required
-                className="bg-background"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -106,7 +103,6 @@ export default function AdminLoginPage() {
                 id="password"
                 type="password"
                 required
-                className="bg-background"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
