@@ -119,17 +119,26 @@ export default function DoctorsPage() {
       
       setIsSubmitting(`generate-${doctorId}`);
       try {
-          const result = await generateAndUpsertPresentation({
-              doctorId,
-              doctorName,
-              city,
-              selectedSlides,
-              adminUid: adminUser.uid
-          });
-
-          if (result && 'error' in result) {
-              throw new Error(result.error);
-          }
+        const raw = await generateAndUpsertPresentation({
+          doctorId,
+          doctorName,
+          city,
+          selectedSlides,
+          adminUid: adminUser.uid,
+        });
+        
+        let result;
+        try {
+          result = typeof raw === "string" ? JSON.parse(raw) : raw;
+        } catch {
+          throw new Error("Invalid JSON response from server.");
+        }
+        
+        if (result?.error) {
+          throw new Error(result.error);
+        }
+        
+        
 
           toast({
               title: 'Presentation Ready',

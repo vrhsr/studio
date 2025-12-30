@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { adminFirestore } from '@/lib/firebaseAdmin';
 import { allSlides } from '@/lib/slides';
 import { Timestamp } from 'firebase-admin/firestore';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 // Define the input schema for the generation action
@@ -61,7 +61,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
   const s3 = new S3Client({
     forcePathStyle: true,
     region: process.env.SUPABASE_S3_REGION!,
-    endpoint: `${process.env.SUPABASE_S3_ENDPOINT}/storage/v1/s3`,
+    endpoint: process.env.SUPABASE_S3_ENDPOINT,
     credentials: {
       accessKeyId: process.env.SUPABASE_S3_ACCESS_KEY_ID!,
       secretAccessKey: process.env.SUPABASE_S3_SECRET_ACCESS_KEY!,
@@ -94,6 +94,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
     
     // 1. Create a new PDF document
     const pdfDoc = await PDFDocument.create();
+    const helveticaFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
     // 2. Add selected slides to the presentation
     const slidesToAdd = allSlides.filter(slide => selectedSlides.includes(slide.number)).sort((a,b) => a.number - b.number);
@@ -131,6 +132,21 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
         width: 1280,
         height: 720,
       });
+
+      // If this is the last slide (Thank You slide), add the doctor's name
+      if (slide.number === 34) {
+          const personalizedText = `Thank you, ${doctorName}`;
+          const fontSize = 30;
+          const textWidth = helveticaFont.widthOfTextAtSize(personalizedText, fontSize);
+          
+          page.drawText(personalizedText, {
+              x: (page.getWidth() - textWidth) / 2,
+              y: 120, // Position it towards the bottom
+              font: helveticaFont,
+              size: fontSize,
+              color: rgb(0.1, 0.1, 0.1), // A dark grey color
+          });
+      }
     }
 
     // 3. Generate the PDF file as a buffer
