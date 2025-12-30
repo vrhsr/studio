@@ -35,42 +35,27 @@ import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { collection, query, where, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import { sub, startOfDay, endOfDay } from 'date-fns';
+import { sub, startOfDay, formatDistanceToNow } from 'date-fns';
 
 type City = { id: string; name: string };
-type Doctor = { id: string; city: string };
-type User = { id: string; role: 'admin' | 'rep' };
-type Request = { id: string; status: 'pending' | 'approved' | 'rejected' };
+type Doctor = { id: string; name: string; city: string };
+type User = WithId<{ role: 'admin' | 'rep', name: string }>;
+type Request = {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  repId: string;
+  doctorId: string;
+  createdAt: Timestamp;
+};
 type Presentation = {
   id: string;
   city: string;
+  doctorId: string;
   updatedAt: Timestamp;
+  updatedBy: string;
   error?: string | null;
   dirty: boolean;
 };
-
-const recentActivity = [
-  {
-    by: 'Admin',
-    action: 'Generated PDF for Dr. Senthil - Salem',
-    time: '2m ago',
-  },
-  {
-    by: 'Rep: Ravi',
-    action: 'Requested slide change for Dr. Kumar',
-    time: '15m ago',
-  },
-  {
-    by: 'System',
-    action: 'Auto-regenerated PDF for a Dharmapuri doctor',
-    time: '45m ago',
-  },
-  {
-    by: 'Admin',
-    action: 'Added new slide template #27',
-    time: '1h ago',
-  },
-];
 
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
@@ -113,6 +98,37 @@ export default function AdminDashboardPage() {
     isLoadingPresentations ||
     isLoadingCities ||
     isLoadingRequests;
+    
+  const userMap = useMemo(() => new Map(users?.map(u => [u.id, u.name])), [users]);
+  const doctorMap = useMemo(() => new Map(doctors?.map(d => [d.id, d.name])), [doctors]);
+
+  const recentActivity = useMemo(() => {
+    if (!presentations && !requests) return [];
+
+    const presentationActivities = (presentations || []).map(p => ({
+        type: 'presentation',
+        action: p.error ? 'Generation Failed' : 'Presentation Generated',
+        subject: `for ${doctorMap.get(p.doctorId) || 'Unknown Doctor'}`,
+        by: userMap.get(p.updatedBy) || 'Admin',
+        time: p.updatedAt.toDate(),
+        isError: !!p.error,
+    }));
+
+    const requestActivities = (requests || []).map(r => ({
+        type: 'request',
+        action: `Requested Slide Change`,
+        subject: `for ${doctorMap.get(r.doctorId) || 'Unknown Doctor'}`,
+        by: `Rep: ${userMap.get(r.repId) || 'Unknown'}`,
+        time: r.createdAt?.toDate() || new Date(),
+        isError: false,
+    }));
+
+    return [...presentationActivities, ...requestActivities]
+        .sort((a,b) => b.time.getTime() - a.time.getTime())
+        .slice(0, 5); // Get the top 5 most recent activities
+
+  }, [presentations, requests, userMap, doctorMap]);
+
 
   const stats = useMemo(() => {
     const now = new Date();
@@ -262,23 +278,29 @@ export default function AdminDashboardPage() {
             <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableBody>
-                {recentActivity.map((activity, index) => (
-                  <TableRow key={index}>
-                    <TableCell>
-                      <div className="font-medium">{activity.action}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {activity.by}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
-                      {activity.time}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            {recentActivity.length > 0 ? (
+                 <Table>
+                 <TableBody>
+                   {recentActivity.map((activity, index) => (
+                     <TableRow key={index}>
+                       <TableCell>
+                         <div className={`font-medium ${activity.isError ? 'text-destructive': ''}`}>{activity.action} {activity.subject}</div>
+                         <div className="text-sm text-muted-foreground">
+                           {activity.by}
+                         </div>
+                       </TableCell>
+                       <TableCell className="text-right text-muted-foreground">
+                         {formatDistanceToNow(activity.time, { addSuffix: true })}
+                       </TableCell>
+                     </TableRow>
+                   ))}
+                 </TableBody>
+               </Table>
+            ) : (
+                <div className="text-center text-muted-foreground py-10">
+                    No recent activity to display.
+                </div>
+            )}
           </CardContent>
         </Card>
 
@@ -320,5 +342,3 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
-
-    

@@ -150,9 +150,14 @@
           "type": "string",
           "description": "The status of the request.",
           "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the request was created."
         }
       },
-      "required": ["repId", "doctorId", "change", "status"]
+      "required": ["repId", "doctorId", "change", "status", "createdAt"]
     }
   },
   "auth": {
