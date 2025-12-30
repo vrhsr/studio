@@ -57,6 +57,8 @@ import { collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { AddRepDialog } from '../reps/AddRepDialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const RoleUserSchema = z.object({
   uid: z.string(),
@@ -88,6 +90,7 @@ export default function UsersPage() {
   const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
   const [userToDelete, setUserToDelete] = useState<RoleUser | null>(null);
   const [roleChangeToConfirm, setRoleChangeToConfirm] = useState<RoleChangeConfirmation | null>(null);
+  const [deleteConfirmationInput, setDeleteConfirmationInput] = useState('');
 
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
@@ -206,8 +209,14 @@ export default function UsersPage() {
       });
     } finally {
       setUserToDelete(null);
+      setDeleteConfirmationInput('');
     }
   };
+  
+  const handleOpenDeleteDialog = (user: RoleUser) => {
+    setUserToDelete(user);
+    setDeleteConfirmationInput('');
+  }
 
   const getRoleBadge = (role?: 'admin' | 'rep') => {
     if (role === 'admin') {
@@ -347,7 +356,7 @@ export default function UsersPage() {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
-                                onClick={() => setUserToDelete(user)}
+                                onClick={() => handleOpenDeleteDialog(user)}
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete User
@@ -372,12 +381,27 @@ export default function UsersPage() {
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone. This will permanently delete the user account
-              for <span className="font-bold">{userToDelete?.displayName || userToDelete?.email}</span> and remove all associated data.
+              for <span className="font-bold">{userToDelete?.displayName || userToDelete?.email}</span>.
+              <br/><br/>
+              To confirm, please type <strong className="text-foreground">DELETE</strong> in the box below.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="delete-confirm" className="sr-only">Confirm Deletion</Label>
+            <Input 
+              id="delete-confirm"
+              value={deleteConfirmationInput}
+              onChange={(e) => setDeleteConfirmationInput(e.target.value)}
+              autoComplete="off"
+              placeholder="DELETE"
+            />
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteUser} className="bg-destructive hover:bg-destructive/90">
+            <AlertDialogAction 
+              onClick={handleDeleteUser} 
+              disabled={deleteConfirmationInput !== 'DELETE'}
+              className="bg-destructive hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -405,5 +429,3 @@ export default function UsersPage() {
     </div>
   );
 }
-
-    
