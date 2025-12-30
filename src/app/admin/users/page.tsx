@@ -383,11 +383,10 @@ export default function UsersPage() {
                           <SelectContent>
                             {isLoadingCities ? (
                               <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>
-                            ) : (
-                              cities?.map(city => (
+                            ) : cities?.map(city => (
                                 <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
                               ))
-                            )}
+                            }
                           </SelectContent>
                         </Select>
                       </TableCell>

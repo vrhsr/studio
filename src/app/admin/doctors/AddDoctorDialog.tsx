@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -51,7 +52,7 @@ function DoctorForm({
     () => (firestore ? collection(firestore, 'cities') : null),
     [firestore]
   );
-  const { data: cities, isLoading: isLoadingCities } = useCollection<{name: string}>(citiesCollection);
+  const { data: cities, isLoading: isLoadingCities } = useCollection<{id: string, name: string}>(citiesCollection);
 
   const handleSave = () => {
     if (name && city) {
