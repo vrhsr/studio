@@ -6,10 +6,11 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader, Expand, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import * as pdfjsLib from 'pdfjs-dist';
+import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-// Set up the worker source for pdfjs-dist
-pdfjsLib.GlobalWorkerOptions.workerSrc = `/pdf.worker.min.mjs`;
+// Set up the worker source to point to the local copy
+GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
 
 
 function PDFError({ message }: { message: string }) {
@@ -34,7 +35,7 @@ function PDFPresentation() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,7 +69,7 @@ function PDFPresentation() {
         return;
     }
     
-    const loadingTask = pdfjsLib.getDocument(pdfUrl);
+    const loadingTask = getDocument(pdfUrl);
     loadingTask.promise.then(
       (doc) => {
         setPdfDoc(doc);

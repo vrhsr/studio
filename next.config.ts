@@ -1,3 +1,4 @@
+
 import type { NextConfig } from 'next';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
 
@@ -37,15 +38,12 @@ const nextConfig: NextConfig = {
           patterns: [
             {
               from: 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
-              to: 'static/chunks/pdf.worker.min.mjs',
+              to: 'public/pdf.worker.min.js',
             },
           ],
         })
       );
     }
-    // The `public` directory is mapped to the root of the server, so we can access it with `/`
-    config.output.publicPath = '/';
-
     return config;
   },
 };
