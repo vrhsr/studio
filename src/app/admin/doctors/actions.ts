@@ -19,10 +19,14 @@ const PdfGenerationInputSchema = z.object({
 
 type PdfGenerationInput = z.infer<typeof PdfGenerationInputSchema>;
 
+// Define the success and error return types
+type SuccessResponse = { presentationId: string; pdfUrl: string };
+type ErrorResponse = { error: string };
+
 /**
  * Server Action to generate a presentation PDF, upload it, and update Firestore.
  */
-export const generateAndUpsertPresentation = async (input: PdfGenerationInput) => {
+export const generateAndUpsertPresentation = async (input: PdfGenerationInput): Promise<SuccessResponse | ErrorResponse> => {
   // --- START: Robust Environment Variable Validation ---
   const requiredEnvVars = [
     'SUPABASE_S3_REGION',
@@ -38,14 +42,17 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
   if (missingVars.length > 0) {
     const errorMessage = `Missing required server environment variables for PDF upload: ${missingVars.join(', ')}. Please configure them in your hosting environment.`;
     console.error('[generateAndUpsertPresentation] Validation Error:', errorMessage);
+    // Directly return an object, not a stringified one
     return { error: errorMessage };
   }
   // --- END: Robust Environment Variable Validation ---
 
   const validation = PdfGenerationInputSchema.safeParse(input);
   if (!validation.success) {
-    console.error("Invalid input for PDF generation:", validation.error.flatten());
-    return { error: `Invalid input: ${validation.error.flatten().fieldErrors}` };
+    const flatErrors = validation.error.flatten();
+    const errorMessages = Object.entries(flatErrors.fieldErrors).map(([field, messages]) => `${field}: ${messages.join(', ')}`).join('; ');
+    console.error("Invalid input for PDF generation:", flatErrors);
+    return { error: `Invalid input: ${errorMessages}` };
   }
 
   const { doctorId, doctorName, city, selectedSlides, adminUid } = validation.data;
@@ -54,7 +61,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
   const s3 = new S3Client({
     forcePathStyle: true,
     region: process.env.SUPABASE_S3_REGION!,
-    endpoint: process.env.SUPABASE_S3_ENDPOINT!,
+    endpoint: `${process.env.SUPABASE_S3_ENDPOINT}/storage/v1/s3`,
     credentials: {
       accessKeyId: process.env.SUPABASE_S3_ACCESS_KEY_ID!,
       secretAccessKey: process.env.SUPABASE_S3_SECRET_ACCESS_KEY!,
@@ -160,7 +167,8 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
       await docRef.update(presentationData);
       presentationId = docRef.id;
     }
-
+    
+    // Return a direct JSON object on success
     return { presentationId, pdfUrl: downloadUrl };
 
   } catch (err: any) {
@@ -194,7 +202,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
         console.error("[generateAndUpsertPresentation] Failed to write error state to Firestore:", firestoreError);
     }
     
-    // Return a structured error to the client
+    // Return a structured error object to the client
     return { error: err.message || 'An unknown error occurred during PDF generation.' };
   }
 };

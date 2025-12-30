@@ -127,7 +127,7 @@ export default function DoctorsPage() {
               adminUid: adminUser.uid
           });
 
-          if (result.error) {
+          if (result && 'error' in result) {
               throw new Error(result.error);
           }
 
@@ -237,8 +237,13 @@ export default function DoctorsPage() {
         const updatedData = { selectedSlides: slides };
         await updateDoc(doctorRef, updatedData);
 
-        const presentationRef = doc(firestore, 'presentations', editDoctor.id);
-        await updateDoc(presentationRef, { dirty: true });
+        const presentationsRef = collection(firestore, 'presentations');
+        const q = query(presentationsRef, where('doctorId', '==', editDoctor.id));
+        const snapshot = await getDocs(q);
+        
+        if (!snapshot.empty) {
+          await updateDoc(snapshot.docs[0].ref, { dirty: true });
+        }
         
         toast({
             title: "Slides Updated",
@@ -247,7 +252,13 @@ export default function DoctorsPage() {
         setEditDoctor(null); // Close dialog on success before generation
         refetchDoctors();
         refetchPresentations(); // refetch to show dirty state
-        await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
+        await handleGeneration(
+          editDoctor.id,
+          editDoctor.name,
+          editDoctor.city,
+          [...slides] // ensure clean copy
+        );
+        
     } catch (err) {
         console.error("Error updating slides:", err);
         toast({
@@ -374,7 +385,13 @@ export default function DoctorsPage() {
                             variant="secondary"
                             size="sm"
                             className="mr-2"
-                            onClick={() => handleGeneration(doctor.id, doctor.name, doctor.city, doctor.selectedSlides)}
+                            onClick={() => handleGeneration(
+                              doctor.id,
+                              doctor.name,
+                              doctor.city,
+                              [...doctor.selectedSlides] // 👈 force plain array
+                            )
+                          }
                             disabled={!!isSubmitting}
                         >
                             <RefreshCcw className="mr-2 h-4 w-4" />
