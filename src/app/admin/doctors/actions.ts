@@ -61,7 +61,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
   const s3 = new S3Client({
     forcePathStyle: true,
     region: process.env.SUPABASE_S3_REGION!,
-    endpoint: process.env.SUPABASE_S3_ENDPOINT,
+    endpoint: process.env.SUPABASE_S3_ENDPOINT!,
     credentials: {
       accessKeyId: process.env.SUPABASE_S3_ACCESS_KEY_ID!,
       secretAccessKey: process.env.SUPABASE_S3_SECRET_ACCESS_KEY!,
@@ -94,7 +94,7 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
     
     // 1. Create a new PDF document
     const pdfDoc = await PDFDocument.create();
-    const helveticaFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const helveticaBoldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
     // 2. Add selected slides to the presentation
     const slidesToAdd = allSlides.filter(slide => selectedSlides.includes(slide.number)).sort((a,b) => a.number - b.number);
@@ -137,14 +137,16 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput): 
       if (slide.number === 34) {
           const personalizedText = doctorName;
           const fontSize = 42;
-          const textWidth = helveticaFont.widthOfTextAtSize(personalizedText, fontSize);
+          const textWidth = helveticaBoldFont.widthOfTextAtSize(personalizedText, fontSize);
           
           page.drawText(personalizedText, {
               x: (page.getWidth() - textWidth) / 2,
               y: 280, // Position it below the main "THANK YOU DOCTOR" text
-              font: helveticaFont,
+              font: helveticaBoldFont,
               size: fontSize,
               color: rgb(0, 102/255, 204/255), // Royal Blue: #0066CC
+              strokeColor: rgb(1, 1, 1), // White outline
+              strokeWidth: 1.5, // Thickness of the outline
           });
       }
     }
