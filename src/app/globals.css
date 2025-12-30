@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --background: 200 60% 96%; /* Very light blue */
+    --background: 0 0% 98%; /* Pale white */
     --foreground: 224 71.4% 10%; /* Dark blue text */
     --card: 0 0% 100%; /* White */
     --card-foreground: 224 71.4% 10%;
@@ -12,9 +12,9 @@
     --popover-foreground: 224 71.4% 10%;
     --primary: 199 65% 69%; /* Soft blue */
     --primary-foreground: 224 71.4% 4.1%;
-    --secondary: 215 30% 92%;
+    --secondary: 210 40% 96.1%; /* Lighter secondary for pale theme */
     --secondary-foreground: 224 71.4% 10%;
-    --muted: 215 30% 92%;
+    --muted: 210 40% 96.1%; /* Lighter muted for pale theme */
     --muted-foreground: 215 20% 45%;
     --accent: 261 44% 76%; /* Pale violet */
     --accent-foreground: 224 71.4% 10%;
