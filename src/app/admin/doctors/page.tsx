@@ -286,6 +286,7 @@ export default function DoctorsPage() {
             description: `${doctorToDelete.name} and their associated presentation have been successfully deleted.`,
           });
           refetchDoctors();
+          refetchPresentations();
 
         } catch(err) {
           console.error("Error deleting doctor and presentation:", err);
