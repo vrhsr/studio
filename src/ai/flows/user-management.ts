@@ -81,7 +81,7 @@ const setUserRoleFlow = ai.defineFlow(
         // If role is changing to admin, we remove city from claims and firestore
         delete currentClaims.city;
         await adminAuth.setCustomUserClaims(uid, { ...currentClaims, role });
-        updateData.city = admin.firestore.FieldValue.delete();
+        updateData.city = adminFirestore.FieldValue.delete();
       }
       await adminFirestore.collection('users').doc(uid).set(updateData, { merge: true });
       
