@@ -44,8 +44,8 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AddDoctorDialog, EditSlidesForm } from './AddDoctorDialog';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
-import { collection, query, where, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, where, addDoc, doc, updateDoc, deleteDoc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -62,6 +62,7 @@ export default function DoctorsPage() {
   const searchParams = useSearchParams();
   const cityFilter = searchParams.get('city');
   const firestore = useFirestore();
+  const { user: adminUser } = useUser();
   const { toast } = useToast();
 
   const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
@@ -93,11 +94,55 @@ export default function DoctorsPage() {
     }
   };
 
+  /**
+   * Creates or updates a presentation document when a doctor's slides change.
+   * This flags the presentation as 'dirty' to trigger regeneration.
+   */
+  const upsertPresentation = async (doctorId: string, city: string) => {
+      if (!firestore || !adminUser) return;
+      const presentationsRef = collection(firestore, 'presentations');
+      const q = query(presentationsRef, where('doctorId', '==', doctorId));
+      
+      try {
+          const snapshot = await getDocs(q);
+          const presentationData = {
+              doctorId,
+              city,
+              updatedAt: serverTimestamp(),
+              updatedBy: adminUser.uid,
+              dirty: true
+          };
+
+          if (snapshot.empty) {
+              // Create a new presentation document
+              await addDoc(presentationsRef, presentationData).catch(err => {
+                 const contextualError = new FirestorePermissionError({ operation: 'create', path: presentationsRef.path, requestResourceData: presentationData });
+                 errorEmitter.emit('permission-error', contextualError);
+                 throw err;
+              });
+              toast({ title: 'Presentation Created', description: 'A new presentation record has been created and marked for generation.' });
+          } else {
+              // Update the existing presentation document
+              const existingDocRef = snapshot.docs[0].ref;
+              await updateDoc(existingDocRef, presentationData).catch(err => {
+                const contextualError = new FirestorePermissionError({ operation: 'update', path: existingDocRef.path, requestResourceData: presentationData });
+                errorEmitter.emit('permission-error', contextualError);
+                throw err;
+              });
+              toast({ title: 'Presentation Updated', description: 'Presentation has been marked for regeneration.' });
+          }
+      } catch(err) {
+        console.error("Error upserting presentation:", err);
+        toast({ variant: 'destructive', title: 'Presentation Error', description: 'Could not create or update the presentation record.' });
+      }
+  }
+
+
   const handleDoctorAdded = async (newDoctor: Omit<Doctor, 'status'>) => {
     if (!firestore) return;
     const doctorsCollection = collection(firestore, 'doctors');
     try {
-        await addDoc(doctorsCollection, newDoctor).catch(err => {
+        const docRef = await addDoc(doctorsCollection, newDoctor).catch(err => {
             const contextualError = new FirestorePermissionError({
                 operation: 'create',
                 path: doctorsCollection.path,
@@ -110,6 +155,8 @@ export default function DoctorsPage() {
             title: "Doctor Added",
             description: `${newDoctor.name} has been successfully added.`,
         });
+        // Now create the corresponding presentation record
+        await upsertPresentation(docRef.id, newDoctor.city);
     } catch(err) {
         console.error("Error adding doctor:", err);
         toast({
@@ -138,6 +185,8 @@ export default function DoctorsPage() {
             title: "Slides Updated",
             description: `Slides for ${editDoctor.name} have been updated.`,
         });
+         // Now update the corresponding presentation record
+        await upsertPresentation(editDoctor.id, editDoctor.city);
     } catch (err) {
         console.error("Error updating slides:", err);
         toast({
@@ -152,9 +201,29 @@ export default function DoctorsPage() {
 
   const handleDeleteDoctor = async () => {
     if (!doctorToDelete || !firestore) return;
+    
+    const batch = writeBatch(firestore);
+
+    // 1. Reference to the doctor document
     const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
+    
+    // 2. Find and reference the associated presentation document
+    const presentationsRef = collection(firestore, 'presentations');
+    const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
+
     try {
-      await deleteDoc(doctorRef).catch(err => {
+      // Find the presentation to delete
+      const snapshot = await getDocs(q);
+      if (!snapshot.empty) {
+        const presentationDocRef = snapshot.docs[0].ref;
+        batch.delete(presentationDocRef); // Add presentation deletion to batch
+      }
+
+      batch.delete(doctorRef); // Add doctor deletion to batch
+
+      // 3. Commit the batch
+      await batch.commit().catch(err => {
+        // This simplified error handling is for the batch operation.
         const contextualError = new FirestorePermissionError({
             operation: 'delete',
             path: doctorRef.path,
@@ -162,12 +231,14 @@ export default function DoctorsPage() {
         errorEmitter.emit('permission-error', contextualError);
         throw err;
       });
+
       toast({
         title: 'Doctor Deleted',
-        description: `${doctorToDelete.name} has been successfully deleted.`,
+        description: `${doctorToDelete.name} and their associated presentation have been successfully deleted.`,
       });
+
     } catch(err) {
-      console.error("Error deleting doctor:", err);
+      console.error("Error deleting doctor and presentation:", err);
       toast({
         variant: "destructive",
         title: "Failed to Delete Doctor",
@@ -287,7 +358,7 @@ export default function DoctorsPage() {
             <AlertDialogHeader>
                 <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                 <AlertDialogDescription>
-                    This action will permanently delete the record for <span className="font-bold">{doctorToDelete?.name}</span>. This cannot be undone.
+                    This action will permanently delete the record for <span className="font-bold">{doctorToDelete?.name}</span> and their associated presentation. This cannot be undone.
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
