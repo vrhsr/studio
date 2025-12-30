@@ -355,7 +355,7 @@ export default function UsersPage() {
                           }
                           disabled={!canPerformAction || isSubmitting}
                         >
-                          <SelectTrigger className="w-44">
+                          <SelectTrigger>
                             <SelectValue placeholder="Select role...">
                               {getRoleBadge(user.role)}
                             </SelectValue>
