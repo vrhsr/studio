@@ -134,12 +134,15 @@ export default function UsersPage() {
   }, [fetchUsers, currentUserRole, isUserLoading]);
   
 
-  const proceedWithRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
+  const proceedWithRoleChange = async () => {
+    if (!roleChangeToConfirm) return;
+    const { uid, newRole } = roleChangeToConfirm;
+
     try {
       await setUserRole({ uid, role: newRole });
       setUsers((prevUsers) =>
         prevUsers.map((user) =>
-          user.uid === uid ? { ...user, role: newRole, city: newRole === 'rep' ? user.city : undefined } : user
+          user.uid === uid ? { ...user, role: newRole, city: newRole === 'admin' ? undefined : user.city } : user
         )
       );
       toast({
@@ -172,9 +175,32 @@ export default function UsersPage() {
         setRoleChangeToConfirm({ uid, newRole, displayName });
     } else {
         // No confirmation needed for demotion
-        proceedWithRoleChange(uid, newRole);
+        proceedWithRoleChangeOnNoConfirm(uid, newRole);
     }
   };
+  
+  const proceedWithRoleChangeOnNoConfirm = async (uid: string, newRole: 'rep') => {
+     try {
+      await setUserRole({ uid, role: newRole });
+      setUsers((prevUsers) =>
+        prevUsers.map((user) =>
+          user.uid === uid ? { ...user, role: newRole } : user
+        )
+      );
+      toast({
+        title: 'Role Updated',
+        description: `User role has been successfully changed to ${newRole}. The user must log out and log back in for the change to take full effect.`,
+      });
+    } catch (e: any) {
+      console.error('Failed to update role:', e);
+      toast({
+        variant: 'destructive',
+        title: 'Failed to update role',
+        description: e.message || 'An unknown error occurred.',
+      });
+    }
+  }
+
 
   const proceedWithCityChange = async () => {
     if (!cityChangeToConfirm) return;
@@ -355,10 +381,13 @@ export default function UsersPage() {
                             <SelectValue placeholder={user.role !== 'rep' ? "N/A" : "Select city..."} />
                           </SelectTrigger>
                           <SelectContent>
-                            {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
-                            {cities?.map(city => (
-                              <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
-                            ))}
+                            {isLoadingCities ? (
+                              <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>
+                            ) : (
+                              cities?.map(city => (
+                                <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
+                              ))
+                            )}
                           </SelectContent>
                         </Select>
                       </TableCell>
@@ -439,7 +468,7 @@ export default function UsersPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setRoleChangeToConfirm(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => proceedWithRoleChange(roleChangeToConfirm!.uid, roleChangeToConfirm!.newRole)}>
+            <AlertDialogAction onClick={proceedWithRoleChange}>
               Confirm
             </AlertDialogAction>
           </AlertDialogFooter>
