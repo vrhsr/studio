@@ -259,12 +259,12 @@ export default function DoctorsPage() {
     if (!doctorToDelete || !firestore) return;
     
     startTransition(async () => {
-        const batch = writeBatch(firestore);
-        const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
-        const presentationsRef = collection(firestore, 'presentations');
-        const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
+      try {
+          const batch = writeBatch(firestore);
+          const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
+          const presentationsRef = collection(firestore, 'presentations');
+          const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
 
-        try {
           const snapshot = await getDocs(q);
           if (!snapshot.empty) {
             const presentationDocRef = snapshot.docs[0].ref;
@@ -279,6 +279,7 @@ export default function DoctorsPage() {
                 path: doctorRef.path,
             });
             errorEmitter.emit('permission-error', contextualError);
+            // Do not re-throw here to prevent UI freezing
           });
 
           toast({
@@ -288,16 +289,17 @@ export default function DoctorsPage() {
           refetchDoctors();
           refetchPresentations();
 
-        } catch(err) {
-          console.error("Error deleting doctor and presentation:", err);
-          toast({
-            variant: "destructive",
-            title: "Failed to Delete Doctor",
-            description: "Could not delete the doctor. Please check the console."
-          });
-        } finally {
-          setDoctorToDelete(null);
-        }
+      } catch(err) {
+        console.error("Error deleting doctor and presentation:", err);
+        toast({
+          variant: "destructive",
+          title: "Failed to Delete Doctor",
+          description: "Could not delete the doctor. Please check the console."
+        });
+      } finally {
+        // This is crucial: reset the state inside the transition's finally block
+        setDoctorToDelete(null);
+      }
     });
   };
 
@@ -354,7 +356,7 @@ export default function DoctorsPage() {
             </TableHeader>
             <TableBody>
               {enrichedDoctors && enrichedDoctors.length > 0 ? enrichedDoctors.map((doctor) => (
-                <TableRow key={doctor.id} className={generatingId === doctor.id ? 'opacity-50' : ''}>
+                <TableRow key={doctor.id} className={isBusy ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
                   <TableCell>{doctor.selectedSlides.join(', ')}</TableCell>
@@ -416,7 +418,10 @@ export default function DoctorsPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteDoctor} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                <AlertDialogAction onClick={handleDeleteDoctor} disabled={isBusy} className="bg-destructive hover:bg-destructive/90">
+                  {isTransitioning && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
+                  Delete
+                </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
