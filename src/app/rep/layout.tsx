@@ -8,6 +8,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { OfflineBanner } from '@/components/OfflineBanner';
 
 export default function RepLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -30,12 +31,15 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   }
 
   const handleLogout = () => {
-    auth.signOut();
+    if (auth) {
+      auth.signOut();
+    }
     router.push('/');
   };
 
   return (
     <div className="flex min-h-screen flex-col">
+       <OfflineBanner />
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
         <Link href="/rep" className="flex items-center gap-2">
           <Stethoscope className="h-6 w-6 text-primary" />

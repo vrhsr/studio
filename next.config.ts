@@ -1,5 +1,17 @@
 import type { NextConfig } from 'next';
 
+const withPWA = require("next-pwa")({
+  dest: "public",
+  register: true,
+  skipWaiting: true,
+  // Exclude files from caching that are often updated or large.
+  // For example, you can exclude the admin part of your app from the PWA cache.
+  publicExcludes: ['!noprecache/**/*', '/admin/**/*'],
+  // Custom worker to handle PDF caching.
+  // Note: if you have other service worker logic, you might need to combine them.
+  sw: 'sw.js',
+});
+
 const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: process.env.CI === 'true', // ONLY ignore in CI, not dev
@@ -27,4 +39,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withPWA(nextConfig);
