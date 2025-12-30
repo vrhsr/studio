@@ -17,8 +17,8 @@ import {
   Loader,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, where, Timestamp } from 'firebase/firestore';
+import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, where, Timestamp, doc } from 'firebase/firestore';
 
 type Doctor = { id: string; city: string };
 type Request = {
