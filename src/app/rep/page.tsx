@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -14,45 +14,99 @@ import {
   Download,
   Bell,
   ArrowRight,
+  Loader,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, where, Timestamp } from 'firebase/firestore';
 
-const dashboardItems = [
-  {
-    title: 'Doctors',
-    description: 'View presentations for your doctors',
-    count: '23',
-    icon: HeartPulse,
-    href: '/rep/doctors',
-    color: 'text-primary',
-  },
-  {
-    title: 'Pending Requests',
-    description: 'Track updates you have requested',
-    count: '2',
-    icon: Mail,
-    href: '/rep/requests',
-    color: 'text-yellow-500',
-  },
-  {
-    title: 'Offline Files',
-    description: 'Access downloaded presentations',
-    count: '9',
-    icon: Download,
-    href: '/rep/offline',
-    color: 'text-green-500',
-  },
-  {
-    title: 'New Updates',
-    description: 'New PPTs are ready for download',
-    count: '3',
-    icon: Bell,
-    href: '/rep/updates',
-    color: 'text-accent',
-  },
-];
+type Doctor = { id: string; city: string };
+type Request = {
+  id: string;
+  repId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: Timestamp;
+};
+type UserProfile = {
+  city: string;
+};
 
 export default function RepDashboardPage() {
+  const { user, isUserLoading: isAuthLoading } = useUser();
+  const firestore = useFirestore();
+
+  const userProfileRef = useMemoFirebase(
+    () => (firestore && user?.uid ? doc(firestore, 'users', user.uid) : null),
+    [firestore, user?.uid]
+  );
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  const repCity = userProfile?.city;
+
+  const doctorsQuery = useMemoFirebase(() => {
+    if (!firestore || !repCity) return null;
+    return query(collection(firestore, 'doctors'), where('city', '==', repCity));
+  }, [firestore, repCity]);
+  
+  const requestsQuery = useMemoFirebase(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'requests'), where('repId', '==', user.uid));
+  }, [firestore, user?.uid]);
+
+  const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
+  const { data: requests, isLoading: isLoadingRequests } = useCollection<Request>(requestsQuery);
+  
+  const isLoading = isAuthLoading || isProfileLoading || isLoadingDoctors || isLoadingRequests;
+  
+  const dashboardItems = useMemo(() => {
+    
+    const pendingRequests = requests?.filter(r => r.status === 'pending').length || 0;
+
+    return [
+      {
+        title: 'Doctors',
+        description: 'View presentations for your doctors',
+        count: doctors?.length?.toString() ?? '0',
+        icon: HeartPulse,
+        href: '/rep/doctors',
+        color: 'text-primary',
+      },
+      {
+        title: 'Pending Requests',
+        description: 'Track updates you have requested',
+        count: pendingRequests.toString(),
+        icon: Mail,
+        href: '/rep/requests',
+        color: 'text-yellow-500',
+      },
+      {
+        title: 'Offline Files',
+        description: 'Access downloaded presentations',
+        count: '0',
+        icon: Download,
+        href: '#', // Not yet implemented
+        color: 'text-green-500',
+      },
+      {
+        title: 'New Updates',
+        description: 'New PPTs are ready for download',
+        count: '0',
+        icon: Bell,
+        href: '#', // Not yet implemented
+        color: 'text-accent',
+      },
+    ];
+  }, [doctors, requests]);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center">
+        <Loader className="h-8 w-8 animate-spin text-primary" />
+         <p className="ml-4 text-muted-foreground">Loading dashboard...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
