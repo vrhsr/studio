@@ -7,7 +7,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import pptxgen from 'pptxgenjs';
+import PptxGenJS from 'pptxgenjs';
 import { adminStorage } from '@/lib/firebaseAdmin';
 import { v4 as uuidv4 } from 'uuid';
 import fetch from 'node-fetch';
@@ -38,7 +38,7 @@ const autoGeneratePPTFlow = ai.defineFlow(
 
     try {
       // 1. Create a new presentation
-      const pres = new pptxgen();
+      const pres = new PptxGenJS();
       pres.layout = '16x9'; // Set the presentation layout to 16:9 widescreen
       
       // 2. Fetch each image and add it to the presentation
@@ -70,7 +70,7 @@ const autoGeneratePPTFlow = ai.defineFlow(
       }
 
       // 3. Generate the PPTX file as a nodebuffer
-      const pptxBuffer = await pres.write({ outputType: 'nodebuffer' }) as Buffer;
+      const pptxBuffer = await pres.write('nodebuffer');
       console.log('PPTX buffer generated successfully.');
 
       // 4. Upload the buffer to Firebase Storage
