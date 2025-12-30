@@ -19,42 +19,29 @@ const PdfGenerationInputSchema = z.object({
 
 type PdfGenerationInput = z.infer<typeof PdfGenerationInputSchema>;
 
-
-const s3 = new S3Client({
-  forcePathStyle: true,
-  region: process.env.SUPABASE_S3_REGION!,
-  endpoint: process.env.SUPABASE_S3_ENDPOINT!,
-  credentials: {
-    accessKeyId: process.env.SUPABASE_S3_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.SUPABASE_S3_SECRET_ACCESS_KEY!,
-  },
-});
-
-
-export async function uploadToSupabase(fileBuffer: Buffer, fileName: string): Promise<string> {
-  const bucket = process.env.SUPABASE_S3_BUCKET!;
-  // Sanitize fileName to be URL-safe
-  const safeFileName = fileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
-  const key = `${safeFileName}.pdf`;
-
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: fileBuffer,
-      ContentType: "application/pdf",
-      ContentDisposition: `inline; filename="${safeFileName}.pdf"`
-    })
-  );
-
-  return `${process.env.SUPABASE_STORAGE_URL}/storage/v1/object/public/${bucket}/${key}`;
-}
-
-
 /**
  * Server Action to generate a presentation PDF, upload it, and update Firestore.
  */
 export const generateAndUpsertPresentation = async (input: PdfGenerationInput) => {
+  // --- START: Robust Environment Variable Validation ---
+  const requiredEnvVars = [
+    'SUPABASE_S3_REGION',
+    'SUPABASE_S3_ENDPOINT',
+    'SUPABASE_S3_ACCESS_KEY_ID',
+    'SUPABASE_S3_SECRET_ACCESS_KEY',
+    'SUPABASE_S3_BUCKET',
+    'SUPABASE_STORAGE_URL'
+  ];
+
+  const missingVars = requiredEnvVars.filter(v => !process.env[v]);
+
+  if (missingVars.length > 0) {
+    const errorMessage = `Missing required server environment variables for PDF upload: ${missingVars.join(', ')}. Please configure them in your hosting environment.`;
+    console.error('[generateAndUpsertPresentation] Validation Error:', errorMessage);
+    return { error: errorMessage };
+  }
+  // --- END: Robust Environment Variable Validation ---
+
   const validation = PdfGenerationInputSchema.safeParse(input);
   if (!validation.success) {
     console.error("Invalid input for PDF generation:", validation.error.flatten());
@@ -62,6 +49,36 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
   }
 
   const { doctorId, doctorName, city, selectedSlides, adminUid } = validation.data;
+
+  // Initialize S3 client only after validation
+  const s3 = new S3Client({
+    forcePathStyle: true,
+    region: process.env.SUPABASE_S3_REGION!,
+    endpoint: process.env.SUPABASE_S3_ENDPOINT!,
+    credentials: {
+      accessKeyId: process.env.SUPABASE_S3_ACCESS_KEY_ID!,
+      secretAccessKey: process.env.SUPABASE_S3_SECRET_ACCESS_KEY!,
+    },
+  });
+
+  const uploadToSupabase = async (fileBuffer: Buffer, fileName: string): Promise<string> => {
+    const bucket = process.env.SUPABASE_S3_BUCKET!;
+    const safeFileName = fileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+    const key = `${safeFileName}.pdf`;
+  
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: fileBuffer,
+        ContentType: "application/pdf",
+        ContentDisposition: `inline; filename="${safeFileName}.pdf"`
+      })
+    );
+  
+    return `${process.env.SUPABASE_STORAGE_URL}/storage/v1/object/public/${bucket}/${key}`;
+  }
+
 
   try {
     if (selectedSlides.length === 0) {
@@ -77,10 +94,14 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
     for (const slide of slidesToAdd) {
         let imgBytes;
         try {
-            imgBytes = await fetch(slide.url).then(res => res.arrayBuffer());
-        } catch (fetchError) {
+            const response = await fetch(slide.url);
+            if (!response.ok) {
+              throw new Error(`Failed to fetch image for slide ${slide.number} with status ${response.status}`);
+            }
+            imgBytes = await response.arrayBuffer();
+        } catch (fetchError: any) {
             console.error(`Failed to fetch image for slide ${slide.number} from ${slide.url}`, fetchError);
-            throw new Error(`Could not download image for slide number ${slide.number}.`);
+            throw new Error(`Could not download image for slide number ${slide.number}. URL may be invalid or blocked. Original error: ${fetchError.message}`);
         }
       
         let img;
@@ -90,11 +111,10 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
             } else {
                 img = await pdfDoc.embedJpg(imgBytes);
             }
-        } catch(embedError) {
+        } catch(embedError: any) {
              console.error(`Failed to embed image for slide ${slide.number}. It might be corrupted or in an unsupported format.`, embedError);
-             throw new Error(`Could not process image for slide number ${slide.number}.`);
+             throw new Error(`Could not process image for slide number ${slide.number}. Check if the file is a valid JPG/PNG. Original error: ${embedError.message}`);
         }
-
 
       // Use a standard 16:9 aspect ratio, e.g., 1280x720
       const page = pdfDoc.addPage([1280, 720]);
