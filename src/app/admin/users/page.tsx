@@ -78,6 +78,13 @@ type RoleChangeConfirmation = {
     displayName: string;
 }
 
+type CityChangeConfirmation = {
+    uid: string;
+    newCity: string;
+    oldCity: string;
+    displayName: string;
+}
+
 const KING_ADMIN_EMAIL = 'mvrhsr@gmail.com';
 
 
@@ -90,6 +97,7 @@ export default function UsersPage() {
   const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
   const [userToDelete, setUserToDelete] = useState<RoleUser | null>(null);
   const [roleChangeToConfirm, setRoleChangeToConfirm] = useState<RoleChangeConfirmation | null>(null);
+  const [cityChangeToConfirm, setCityChangeToConfirm] = useState<CityChangeConfirmation | null>(null);
   const [deleteConfirmationInput, setDeleteConfirmationInput] = useState('');
 
   const citiesCollection = useMemoFirebase(
@@ -150,7 +158,7 @@ export default function UsersPage() {
     }
   };
 
-  const handleRoleChange = (uid: string, newRole: 'admin' | 'rep', displayName: string) => {
+  const initiateRoleChange = (uid: string, newRole: 'admin' | 'rep', displayName: string) => {
     if (uid === currentUser?.uid) {
         toast({
             variant: 'destructive',
@@ -168,7 +176,9 @@ export default function UsersPage() {
     }
   };
 
-  const handleCityChange = async (uid: string, newCity: string) => {
+  const proceedWithCityChange = async () => {
+    if (!cityChangeToConfirm) return;
+    const { uid, newCity } = cityChangeToConfirm;
      try {
       await setUserCity({ uid, city: newCity });
       setUsers((prevUsers) =>
@@ -187,8 +197,19 @@ export default function UsersPage() {
         title: 'Failed to update city',
         description: e.message || 'An unknown error occurred.',
       });
+    } finally {
+        setCityChangeToConfirm(null);
     }
   };
+
+  const initiateCityChange = (uid: string, newCity: string, user: RoleUser) => {
+    setCityChangeToConfirm({
+        uid,
+        newCity,
+        oldCity: user.city || 'N/A',
+        displayName: user.displayName || user.email || 'this user'
+    });
+  }
 
   const handleDeleteUser = async () => {
     if (!userToDelete) return;
@@ -236,7 +257,6 @@ export default function UsersPage() {
     )
   }
   
-  // This is the admin-only guard.
   if (currentUserRole !== 'admin') {
     return (
         <Card>
@@ -308,7 +328,7 @@ export default function UsersPage() {
                         <Select
                           value={user.role || ''}
                           onValueChange={(value: 'admin' | 'rep') =>
-                            handleRoleChange(user.uid, value, user.displayName || user.email || 'this user')
+                            initiateRoleChange(user.uid, value, user.displayName || user.email || 'this user')
                           }
                           disabled={!canPerformAction}
                         >
@@ -327,12 +347,12 @@ export default function UsersPage() {
                          <Select
                           value={user.city || ''}
                           onValueChange={(value: string) =>
-                            handleCityChange(user.uid, value)
+                            initiateCityChange(user.uid, value, user)
                           }
                           disabled={user.role !== 'rep' || isLoadingCities || !canPerformAction}
                         >
                           <SelectTrigger className="w-40">
-                            <SelectValue placeholder="Select city..." />
+                            <SelectValue placeholder={user.role !== 'rep' ? "N/A" : "Select city..."} />
                           </SelectTrigger>
                           <SelectContent>
                             {isLoadingCities && <div className="flex items-center justify-center p-2"><Loader className="h-4 w-4 animate-spin"/></div>}
@@ -425,7 +445,27 @@ export default function UsersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      {/* City Change Confirmation Dialog */}
+      <AlertDialog open={!!cityChangeToConfirm} onOpenChange={(open) => !open && setCityChangeToConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm City Change</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to change city for <span className="font-bold">{cityChangeToConfirm?.displayName}</span> from <span className="font-bold">{cityChangeToConfirm?.oldCity}</span> to <span className="font-bold">{cityChangeToConfirm?.newCity}</span>?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setCityChangeToConfirm(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={proceedWithCityChange}>
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
     </div>
   );
 }
+
+    
