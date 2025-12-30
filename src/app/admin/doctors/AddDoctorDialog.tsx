@@ -114,7 +114,8 @@ function DoctorForm({
             <Button variant="outline" disabled={isSaving}>Cancel</Button>
         </DialogClose>
         <Button onClick={handleSave} disabled={!name || !city || isLoadingCities || isSaving}>
-          Next: Assign Slides
+          {isSaving ? <Loader className="mr-2 h-4 w-4 animate-spin"/> : null}
+          {isSaving ? 'Saving...' : 'Next: Assign Slides'}
         </Button>
       </DialogFooter>
     </>
@@ -211,7 +212,7 @@ export function EditSlidesForm({
           disabled={selectedSlides.length === 0 || isSaving}
         >
           {isSaving ? <Loader className="mr-2 h-4 w-4 animate-spin"/> : null}
-          {isSaving ? 'Generating...' : 'Save and Create Presentation'}
+          {isSaving ? 'Saving...' : 'Save and Create Presentation'}
         </Button>
       </DialogFooter>
     </>
@@ -245,13 +246,17 @@ export function AddDoctorDialog({
   const handleNewDoctorSlidesSave = async (slides: number[]) => {
     if (newDoctorDetails) {
         setIsSaving(true);
-        await onDoctorAdded({
-            name: newDoctorDetails.name!,
-            city: newDoctorDetails.city!,
-            selectedSlides: slides,
-        });
+        try {
+          await onDoctorAdded({
+              name: newDoctorDetails.name!,
+              city: newDoctorDetails.city!,
+              selectedSlides: slides,
+          });
+        } finally {
+          setIsSaving(false);
+          handleOpenChange(false);
+        }
     }
-    handleOpenChange(false);
   };
 
   return (
@@ -275,3 +280,5 @@ export function AddDoctorDialog({
     </Dialog>
   );
 }
+
+    

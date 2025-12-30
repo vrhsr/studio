@@ -38,7 +38,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import React, { useTransition } from 'react';
+import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -81,8 +81,7 @@ export default function DoctorsPage() {
 
   const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
   const [doctorToDelete, setDoctorToDelete] = React.useState<WithId<Doctor> | null>(null);
-  const [isTransitioning, startTransition] = useTransition();
-  const [generatingId, setGeneratingId] = React.useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState<string | null>(null); // 'add', 'edit-slides', 'delete', 'generate-<id>'
 
   const doctorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -106,7 +105,6 @@ export default function DoctorsPage() {
   const { data: presentations, isLoading: isLoadingPresentations, forceRefetch: refetchPresentations } = useCollection<Presentation>(presentationsQuery);
 
   const isLoading = isLoadingDoctors || isLoadingPresentations;
-  const isBusy = isTransitioning || !!generatingId;
 
   const handleGeneration = async (doctorId: string, doctorName: string, city: string, selectedSlides: number[]) => {
       if (!adminUser) {
@@ -117,35 +115,33 @@ export default function DoctorsPage() {
         toast({ variant: 'destructive', title: 'No Slides Selected', description: 'Cannot generate a presentation with no slides.' });
         return;
       }
+      
+      setIsSubmitting(`generate-${doctorId}`);
+      try {
+          const result = await generateAndUpsertPresentation({
+              doctorId,
+              doctorName,
+              city,
+              selectedSlides,
+              adminUid: adminUser.uid
+          });
 
-      setGeneratingId(doctorId);
-      startTransition(async () => {
-          try {
-              const result = await generateAndUpsertPresentation({
-                  doctorId,
-                  doctorName,
-                  city,
-                  selectedSlides,
-                  adminUid: adminUser.uid
-              });
-
-              if (result.error) {
-                  throw new Error(result.error);
-              }
-
-              toast({
-                  title: 'Presentation Ready',
-                  description: `PDF for ${doctorName} has been generated and is available for download.`
-              });
-              refetchPresentations();
-
-          } catch (err: any) {
-              console.error("Error during presentation generation/upsert:", err);
-              toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.' });
-          } finally {
-              setGeneratingId(null);
+          if (result.error) {
+              throw new Error(result.error);
           }
-      });
+
+          toast({
+              title: 'Presentation Ready',
+              description: `PDF for ${doctorName} has been generated and is available for download.`
+          });
+          refetchPresentations();
+
+      } catch (err: any) {
+          console.error("Error during presentation generation/upsert:", err);
+          toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.' });
+      } finally {
+          setIsSubmitting(null);
+      }
   }
 
   const enrichedDoctors = React.useMemo((): EnrichedDoctor[] => {
@@ -155,8 +151,8 @@ export default function DoctorsPage() {
     return doctors.map(doctor => {
         const presentation = presentationMap.get(doctor.id);
         let status: EnrichedDoctor['presentationStatus'];
-
-        if (generatingId === doctor.id) {
+        
+        if (isSubmitting === `generate-${doctor.id}`) {
             status = 'generating';
         } else if (presentation?.error) {
             status = 'error';
@@ -168,7 +164,7 @@ export default function DoctorsPage() {
 
         return { ...doctor, presentationStatus: status };
     });
-}, [doctors, presentations, generatingId]);
+  }, [doctors, presentations, isSubmitting]);
 
 
   const getStatusBadge = (status?: EnrichedDoctor['presentationStatus']) => {
@@ -189,9 +185,10 @@ export default function DoctorsPage() {
 
   const handleDoctorAdded = async (newDoctor: Omit<Doctor, 'status'>) => {
     if (!firestore) return;
-    const doctorsCollection = collection(firestore, 'doctors');
-
+    
+    setIsSubmitting('add');
     try {
+        const doctorsCollection = collection(firestore, 'doctors');
         const docRef = await addDoc(doctorsCollection, newDoctor).catch(err => {
             const contextualError = new FirestorePermissionError({
                 operation: 'create',
@@ -216,91 +213,93 @@ export default function DoctorsPage() {
             title: "Failed to Add Doctor",
             description: "Could not save the new doctor. Please check the console for details."
         });
+    } finally {
+      setIsSubmitting(null);
     }
   };
   
   const handleEditSlidesSave = async (slides: number[]) => {
     if (!editDoctor || !firestore) return;
     
-    startTransition(async () => {
+    setIsSubmitting('edit-slides');
+    try {
         const doctorRef = doc(firestore, 'doctors', editDoctor.id);
         const updatedData = { selectedSlides: slides };
         
-        try {
-            await updateDoc(doctorRef, updatedData).catch(err => {
-                const contextualError = new FirestorePermissionError({
-                    operation: 'update',
-                    path: doctorRef.path,
-                    requestResourceData: updatedData
-                });
-                errorEmitter.emit('permission-error', contextualError);
-                throw err;
+        await updateDoc(doctorRef, updatedData).catch(err => {
+            const contextualError = new FirestorePermissionError({
+                operation: 'update',
+                path: doctorRef.path,
+                requestResourceData: updatedData
             });
-            toast({
-                title: "Slides Updated",
-                description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
-            });
-            refetchDoctors();
-            await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
-        } catch (err) {
-            console.error("Error updating slides:", err);
-            toast({
-                variant: "destructive",
-                title: "Failed to Update Slides",
-                description: "Could not save slide changes. Please check the console for details."
-            });
-        } finally {
-            setEditDoctor(null);
-        }
-    });
+            errorEmitter.emit('permission-error', contextualError);
+            throw err;
+        });
+        toast({
+            title: "Slides Updated",
+            description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
+        });
+        setEditDoctor(null); // Close dialog on success before generation
+        refetchDoctors();
+        await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
+    } catch (err) {
+        console.error("Error updating slides:", err);
+        toast({
+            variant: "destructive",
+            title: "Failed to Update Slides",
+            description: "Could not save slide changes. Please check the console for details."
+        });
+    } finally {
+        setIsSubmitting(null);
+        setEditDoctor(null);
+    }
   }
 
   const handleDeleteDoctor = async () => {
     if (!doctorToDelete || !firestore) return;
     
-    startTransition(async () => {
-      try {
-          const batch = writeBatch(firestore);
-          const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
-          const presentationsRef = collection(firestore, 'presentations');
-          const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
+    setIsSubmitting('delete');
+    try {
+        const batch = writeBatch(firestore);
+        const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
+        const presentationsRef = collection(firestore, 'presentations');
+        const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
 
-          const snapshot = await getDocs(q);
-          if (!snapshot.empty) {
-            const presentationDocRef = snapshot.docs[0].ref;
-            batch.delete(presentationDocRef); 
-          }
+        const snapshot = await getDocs(q);
+        if (!snapshot.empty) {
+          const presentationDocRef = snapshot.docs[0].ref;
+          batch.delete(presentationDocRef); 
+        }
 
-          batch.delete(doctorRef); 
+        batch.delete(doctorRef); 
 
-          await batch.commit().catch(err => {
-            const contextualError = new FirestorePermissionError({
-                operation: 'delete',
-                path: doctorRef.path,
-            });
-            errorEmitter.emit('permission-error', contextualError);
-            // Do not re-throw here to prevent UI freezing
+        await batch.commit().catch(err => {
+          const contextualError = new FirestorePermissionError({
+              operation: 'delete',
+              path: doctorRef.path,
           });
-
-          toast({
-            title: 'Doctor Deleted',
-            description: `${doctorToDelete.name} and their associated presentation have been successfully deleted.`,
-          });
-          refetchDoctors();
-          refetchPresentations();
-
-      } catch(err) {
-        console.error("Error deleting doctor and presentation:", err);
-        toast({
-          variant: "destructive",
-          title: "Failed to Delete Doctor",
-          description: "Could not delete the doctor. Please check the console."
+          errorEmitter.emit('permission-error', contextualError);
+          throw err;
         });
-      } finally {
-        // This is crucial: reset the state inside the transition's finally block
-        setDoctorToDelete(null);
-      }
-    });
+
+        toast({
+          title: 'Doctor Deleted',
+          description: `${doctorToDelete.name} and their associated presentation have been successfully deleted.`,
+        });
+        refetchDoctors();
+        refetchPresentations();
+
+    } catch(err) {
+      console.error("Error deleting doctor and presentation:", err);
+      toast({
+        variant: "destructive",
+        title: "Failed to Delete Doctor",
+        description: "Could not delete the doctor. Please check the console."
+      });
+    } finally {
+      setDoctorToDelete(null);
+      setIsSubmitting(null);
+    }
   };
 
   return (
@@ -322,7 +321,7 @@ export default function DoctorsPage() {
           onDoctorAdded={handleDoctorAdded}
           defaultCity={cityFilter || undefined}
           triggerButton={
-            <Button disabled={isBusy}>
+            <Button disabled={!!isSubmitting}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Add Doctor
             </Button>
@@ -356,7 +355,7 @@ export default function DoctorsPage() {
             </TableHeader>
             <TableBody>
               {enrichedDoctors && enrichedDoctors.length > 0 ? enrichedDoctors.map((doctor) => (
-                <TableRow key={doctor.id} className={isBusy ? 'opacity-50' : ''}>
+                <TableRow key={doctor.id} className={!!isSubmitting ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
                   <TableCell>{doctor.selectedSlides.join(', ')}</TableCell>
@@ -364,20 +363,20 @@ export default function DoctorsPage() {
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0" disabled={isBusy}>
+                        <Button variant="ghost" className="h-8 w-8 p-0" disabled={!!isSubmitting}>
                           <span className="sr-only">Open menu</span>
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)} disabled={isBusy}>
+                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)} disabled={!!isSubmitting}>
                           <Edit className="mr-2 h-4 w-4" /> Edit Slides
                         </DropdownMenuItem>
                         <DropdownMenuItem 
                             className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
                             onClick={() => setDoctorToDelete(doctor)}
-                            disabled={isBusy}
+                            disabled={!!isSubmitting}
                         >
                           <Trash2 className="mr-2 h-4 w-4" /> Delete Doctor
                         </DropdownMenuItem>
@@ -402,7 +401,7 @@ export default function DoctorsPage() {
       <Dialog open={!!editDoctor} onOpenChange={(open) => !open && setEditDoctor(null)}>
         <DialogContent className="max-w-2xl">
           {editDoctor && (
-             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isBusy} />
+             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isSubmitting === 'edit-slides'} />
           )}
         </DialogContent>
       </Dialog>
@@ -418,8 +417,8 @@ export default function DoctorsPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteDoctor} disabled={isBusy} className="bg-destructive hover:bg-destructive/90">
-                  {isTransitioning && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
+                <AlertDialogAction onClick={handleDeleteDoctor} disabled={isSubmitting === 'delete'} className="bg-destructive hover:bg-destructive/90">
+                  {isSubmitting === 'delete' && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
                   Delete
                 </AlertDialogAction>
             </AlertDialogFooter>
@@ -428,3 +427,5 @@ export default function DoctorsPage() {
     </div>
   );
 }
+
+    
