@@ -29,10 +29,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin } from '@/ai/flows/user-management';
+import { listAllUsers, setUserRole, setUserCity, bootstrapFirstAdmin, deleteUser } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
-import { Loader, Users, ShieldQuestion } from 'lucide-react';
+import { Loader, Users, ShieldQuestion, MoreHorizontal, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection } from 'firebase/firestore';
@@ -61,6 +79,7 @@ export default function UsersPage() {
   const firestore = useFirestore();
   const { user: currentUser, role: currentUserRole, isUserLoading } = useUser();
   const [isBootstrapping, setIsBootstrapping] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<RoleUser | null>(null);
 
   const citiesCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'cities') : null),
@@ -134,6 +153,7 @@ export default function UsersPage() {
             title: 'Action not allowed',
             description: 'For security, you cannot change your own role.',
         });
+        // Revert the UI optimistically if needed, although the Select's value should still be the old one
         return;
     }
 
@@ -177,6 +197,28 @@ export default function UsersPage() {
         title: 'Failed to update city',
         description: e.message || 'An unknown error occurred.',
       });
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!userToDelete) return;
+
+    try {
+      await deleteUser({ uid: userToDelete.uid });
+      setUsers((prevUsers) => prevUsers.filter((user) => user.uid !== userToDelete.uid));
+      toast({
+        title: 'User Deleted',
+        description: `${userToDelete.displayName || userToDelete.email} has been successfully deleted.`,
+      });
+    } catch (e: any) {
+      console.error('Failed to delete user:', e);
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Delete User',
+        description: e.message || 'An unknown error occurred.',
+      });
+    } finally {
+      setUserToDelete(null);
     }
   };
 
@@ -259,6 +301,7 @@ export default function UsersPage() {
                   <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>City</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -305,6 +348,29 @@ export default function UsersPage() {
                         </SelectContent>
                       </Select>
                     </TableCell>
+                    <TableCell className="text-right">
+                       {user.uid !== currentUser?.uid && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
+                              onClick={() => setUserToDelete(user)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete User
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                       )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -312,6 +378,25 @@ export default function UsersPage() {
           )}
         </CardContent>
       </Card>
+      
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the user account
+              for <span className="font-bold">{userToDelete?.displayName || userToDelete?.email}</span> and remove all associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteUser} className="bg-destructive hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

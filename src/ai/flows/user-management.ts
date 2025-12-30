@@ -16,6 +16,7 @@
  * - listAllUsers: Securely lists all users from Firebase Auth for the admin panel.
  * - createUser: Creates a new user with an email/password, sets their initial custom claims,
  *   and creates their profile document in Firestore.
+ * - deleteUser: Deletes a user from Auth and Firestore.
  */
 
 import { ai } from '@/ai/genkit';
@@ -49,6 +50,11 @@ const CreateUserOutputSchema = z.object({
     temporaryPassword: z.string(),
 });
 export type CreateUserOutput = z.infer<typeof CreateUserOutputSchema>;
+
+const DeleteUserInputSchema = z.object({
+  uid: z.string().describe('The unique ID of the user to delete.'),
+});
+export type DeleteUserInput = z.infer<typeof DeleteUserInputSchema>;
 
 /**
  * A secure flow to set a custom role on a Firebase user.
@@ -235,6 +241,52 @@ const createUserFlow = ai.defineFlow(
 
 export async function createUser(input: CreateUserInput): Promise<CreateUserOutput> {
   return createUserFlow(input);
+}
+
+
+/**
+ * Deletes a user from Firebase Authentication and their corresponding Firestore document.
+ */
+const deleteUserFlow = ai.defineFlow(
+  {
+    name: 'deleteUserFlow',
+    inputSchema: DeleteUserInputSchema,
+    outputSchema: z.object({ success: z.boolean() }),
+  },
+  async ({ uid }) => {
+    try {
+      // 1. Delete user from Firebase Authentication
+      await adminAuth.deleteUser(uid);
+      console.log(`Successfully deleted user ${uid} from Firebase Auth.`);
+
+      // 2. Delete user document from Firestore
+      await adminFirestore.collection('users').doc(uid).delete();
+      console.log(`Successfully deleted user document for ${uid} from Firestore.`);
+
+      return { success: true };
+    } catch (error: any) {
+      console.error('Error deleting user:', error);
+      if (error.code === 'auth/user-not-found') {
+        // If user doesn't exist in Auth, still try to delete from Firestore
+        try {
+          await adminFirestore.collection('users').doc(uid).delete();
+          console.log(`User ${uid} not in Auth, but deleted from Firestore.`);
+          return { success: true }; // Consider it a success if the user is gone
+        } catch (dbError: any) {
+            console.error(`Error deleting Firestore doc for non-existent user ${uid}:`, dbError);
+            throw new Error(`Failed to delete user: ${dbError.message}`);
+        }
+      }
+       if (error.message?.includes('Failed to fetch a valid Google OAuth2 access token') || error.message?.includes('PERMISSION_DENIED') || error.code?.includes('credential-error')) {
+          throw new Error('Failed to delete user: The backend is not authenticated or lacks permissions. Ensure your server environment has valid Google Application Credentials.');
+      }
+      throw new Error(`Failed to delete user: ${error.message}`);
+    }
+  }
+);
+
+export async function deleteUser(input: DeleteUserInput): Promise<{ success: boolean }> {
+  return deleteUserFlow(input);
 }
 
 
