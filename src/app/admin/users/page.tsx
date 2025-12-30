@@ -128,6 +128,15 @@ export default function UsersPage() {
   };
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'rep') => {
+    if (uid === currentUser?.uid) {
+        toast({
+            variant: 'destructive',
+            title: 'Action not allowed',
+            description: 'For security, you cannot change your own role.',
+        });
+        return;
+    }
+
     try {
       await setUserRole({ uid, role: newRole });
       setUsers((prevUsers) =>
@@ -215,7 +224,7 @@ export default function UsersPage() {
     <div className="space-y-6">
        <div className="flex items-center justify-between">
         <h1 className="font-headline text-3xl font-bold tracking-tight">
-          Users & Roles Management
+          Users &amp; Roles Management
         </h1>
         <AddRepDialog 
             cities={cities || []} 
@@ -264,6 +273,7 @@ export default function UsersPage() {
                         onValueChange={(value: 'admin' | 'rep') =>
                           handleRoleChange(user.uid, value)
                         }
+                        disabled={user.uid === currentUser?.uid}
                       >
                         <SelectTrigger className="w-40">
                           <SelectValue placeholder="Select role...">
