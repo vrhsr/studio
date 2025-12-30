@@ -12,8 +12,8 @@
 
 import { ai } from '@/ai/genkit';
 import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
-import { z } from 'genkit';
-import { onFlow } from 'genkit/flow';
+import { z } from 'zod';
+import { defineFlow } from 'genkit';
 
 // Define Zod schemas for input validation
 const CreateUserInputSchema = z.object({
@@ -62,7 +62,7 @@ function generateTemporaryPassword(): string {
  * Flow to create a new user.
  * This flow generates a temporary password and sets custom claims for role and city.
  */
-export const createUser = onFlow(
+export const createUser = defineFlow(
   {
     name: 'createUser',
     inputSchema: CreateUserInputSchema,
@@ -113,7 +113,7 @@ export const createUser = onFlow(
 /**
  * Flow to set a user's role.
  */
-export const setUserRole = onFlow(
+export const setUserRole = defineFlow(
   {
     name: 'setUserRole',
     inputSchema: SetUserRoleInputSchema,
@@ -137,7 +137,7 @@ export const setUserRole = onFlow(
 /**
  * Flow to set a user's city.
  */
-export const setUserCity = onFlow(
+export const setUserCity = defineFlow(
   {
     name: 'setUserCity',
     inputSchema: SetUserCityInputSchema,
@@ -161,7 +161,7 @@ export const setUserCity = onFlow(
 /**
  * Flow to list all users with their custom claims.
  */
-export const listAllUsers = onFlow(
+export const listAllUsers = defineFlow(
   {
     name: 'listAllUsers',
     inputSchema: z.void(),
@@ -193,7 +193,7 @@ export const listAllUsers = onFlow(
 /**
  * Flow to delete a user.
  */
-export const deleteUser = onFlow(
+export const deleteUser = defineFlow(
     {
         name: 'deleteUser',
         inputSchema: DeleteUserInputSchema,
