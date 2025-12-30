@@ -24,7 +24,6 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Loader } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { createUser } from '@/ai/flows/user-management';
 
 type City = {
   id: string;
@@ -71,38 +70,46 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
     }
     setIsSubmitting(true);
     try {
-      const result = await createUser({
-        name,
-        email,
-        phone,
-        city: role === 'rep' ? city! : 'N/A', // City is not applicable for admins
-        role,
-      });
-      
-      const roleName = role === 'admin' ? 'Admin' : 'Representative';
-      
+      // Temporarily disabled while fixing genkit issues
       toast({
-        title: `${roleName} Created`,
-        description: (
-          <div>
-            <p>{name} has been added. Their temporary password is:</p>
-            <p className="font-mono text-sm bg-muted text-foreground p-2 rounded-md my-2">
-              {result.temporaryPassword}
-            </p>
-            <p>They should change this after their first login.</p>
-          </div>
-        ),
-        duration: 15000, // Give user more time to copy password
+        title: "Feature Temporarily Disabled",
+        description: "User creation is currently unavailable while we resolve backend issues.",
+        variant: "destructive"
       });
-
-      onRepAdded();
       setIsDialogOpen(false); // Close the dialog
-      // Reset form
-      setName('');
-      setEmail('');
-      setPhone('');
-      setRole('rep');
-      setCity(defaultCity || undefined);
+      
+      // const result = await createUser({
+      //   name,
+      //   email,
+      //   phone,
+      //   city: role === 'rep' ? city! : 'N/A', // City is not applicable for admins
+      //   role,
+      // });
+      
+      // const roleName = role === 'admin' ? 'Admin' : 'Representative';
+      
+      // toast({
+      //   title: `${roleName} Created`,
+      //   description: (
+      //     <div>
+      //       <p>{name} has been added. Their temporary password is:</p>
+      //       <p className="font-mono text-sm bg-muted text-foreground p-2 rounded-md my-2">
+      //         {result.temporaryPassword}
+      //       </p>
+      //       <p>They should change this after their first login.</p>
+      //     </div>
+      //   ),
+      //   duration: 15000, // Give user more time to copy password
+      // });
+
+      // onRepAdded();
+      // setIsDialogOpen(false); // Close the dialog
+      // // Reset form
+      // setName('');
+      // setEmail('');
+      // setPhone('');
+      // setRole('rep');
+      // setCity(defaultCity || undefined);
 
     } catch (err: any) {
       console.error(err);

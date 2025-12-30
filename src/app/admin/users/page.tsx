@@ -48,7 +48,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { listAllUsers, setUserRole, setUserCity, deleteUser } from '@/ai/flows/user-management';
 import { useToast } from '@/hooks/use-toast';
 import { Loader, Users, ShieldQuestion, MoreHorizontal, Trash2 } from 'lucide-react';
 import { z } from 'zod';
@@ -109,20 +108,23 @@ export default function UsersPage() {
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      const userList = await listAllUsers();
-      setUsers(userList);
-    } catch (e: any) {
-      console.error('Failed to fetch users:', e);
-      setError('Could not load user data. This is likely a permissions issue with your backend environment. Ensure your service account credentials are set correctly.');
-      toast({
-        variant: 'destructive',
-        title: 'Error fetching users',
-        description: e.message || 'An unknown error occurred.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    // Temporarily disabled while fixing genkit issues
+    console.log("User fetching is temporarily disabled.");
+    setIsLoading(false);
+    // try {
+    //   const userList = await listAllUsers();
+    //   setUsers(userList);
+    // } catch (e: any) {
+    //   console.error('Failed to fetch users:', e);
+    //   setError('Could not load user data. This is likely a permissions issue with your backend environment. Ensure your service account credentials are set correctly.');
+    //   toast({
+    //     variant: 'destructive',
+    //     title: 'Error fetching users',
+    //     description: e.message || 'An unknown error occurred.',
+    //   });
+    // } finally {
+    //   setIsLoading(false);
+    // }
   }, [toast]);
 
   useEffect(() => {
@@ -136,29 +138,7 @@ export default function UsersPage() {
 
   const proceedWithRoleChange = async () => {
     if (!roleChangeToConfirm) return;
-    const { uid, newRole } = roleChangeToConfirm;
-
-    try {
-      await setUserRole({ uid, role: newRole });
-      setUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user.uid === uid ? { ...user, role: newRole, city: newRole === 'admin' ? undefined : user.city } : user
-        )
-      );
-      toast({
-        title: 'Role Updated',
-        description: `User role has been successfully changed to ${newRole}. The user must log out and log back in for the change to take full effect.`,
-      });
-    } catch (e: any) {
-      console.error('Failed to update role:', e);
-      toast({
-        variant: 'destructive',
-        title: 'Failed to update role',
-        description: e.message || 'An unknown error occurred.',
-      });
-    } finally {
-        setRoleChangeToConfirm(null);
-    }
+    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
   };
 
   const initiateRoleChange = (uid: string, newRole: 'admin' | 'rep', displayName: string) => {
@@ -170,94 +150,26 @@ export default function UsersPage() {
         });
         return;
     }
-
-    if (newRole === 'admin') {
-        setRoleChangeToConfirm({ uid, newRole, displayName });
-    } else {
-        // No confirmation needed for demotion
-        proceedWithRoleChangeOnNoConfirm(uid, newRole);
-    }
+    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
   };
   
   const proceedWithRoleChangeOnNoConfirm = async (uid: string, newRole: 'rep') => {
-     try {
-      await setUserRole({ uid, role: newRole });
-      setUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user.uid === uid ? { ...user, role: newRole } : user
-        )
-      );
-      toast({
-        title: 'Role Updated',
-        description: `User role has been successfully changed to ${newRole}. The user must log out and log back in for the change to take full effect.`,
-      });
-    } catch (e: any) {
-      console.error('Failed to update role:', e);
-      toast({
-        variant: 'destructive',
-        title: 'Failed to update role',
-        description: e.message || 'An unknown error occurred.',
-      });
-    }
+     toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
   }
 
 
   const proceedWithCityChange = async () => {
     if (!cityChangeToConfirm) return;
-    const { uid, newCity } = cityChangeToConfirm;
-     try {
-      await setUserCity({ uid, city: newCity });
-      setUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user.uid === uid ? { ...user, city: newCity } : user
-        )
-      );
-      toast({
-        title: 'City Updated',
-        description: `User's city has been successfully changed to ${newCity}. The user must log out and log back in for the change to take full effect.`,
-      });
-    } catch (e: any) {
-      console.error('Failed to update city:', e);
-      toast({
-        variant: 'destructive',
-        title: 'Failed to update city',
-        description: e.message || 'An unknown error occurred.',
-      });
-    } finally {
-        setCityChangeToConfirm(null);
-    }
+    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
   };
 
   const initiateCityChange = (uid: string, newCity: string, user: RoleUser) => {
-    setCityChangeToConfirm({
-        uid,
-        newCity,
-        oldCity: user.city || 'N/A',
-        displayName: user.displayName || user.email || 'this user'
-    });
+    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
   }
 
   const handleDeleteUser = async () => {
     if (!userToDelete) return;
-
-    try {
-      await deleteUser({ uid: userToDelete.uid });
-      setUsers((prevUsers) => prevUsers.filter((user) => user.uid !== userToDelete.uid));
-      toast({
-        title: 'User Deleted',
-        description: `${userToDelete.displayName || userToDelete.email} has been successfully deleted.`,
-      });
-    } catch (e: any) {
-      console.error('Failed to delete user:', e);
-      toast({
-        variant: 'destructive',
-        title: 'Failed to Delete User',
-        description: e.message || 'An unknown error occurred.',
-      });
-    } finally {
-      setUserToDelete(null);
-      setDeleteConfirmationInput('');
-    }
+    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
   };
   
   const handleOpenDeleteDialog = (user: RoleUser) => {
@@ -495,5 +407,3 @@ export default function UsersPage() {
     </div>
   );
 }
-
-    
