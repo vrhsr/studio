@@ -30,6 +30,7 @@ import { allSlides } from '@/lib/slides';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { generatePresentation } from '@/ai/flows/ppt-generation';
 
 
 type Presentation = { 
@@ -130,14 +131,23 @@ export default function PresentationsPage() {
     setGeneratingId(presentation.id);
     startTransition(async () => {
         try {
-            // This functionality is temporarily disabled because Genkit is not configured.
-            toast({
-              variant: 'destructive',
-              title: 'Temporarily Disabled',
-              description: 'PPT generation is currently unavailable.'
+            const result = await generatePresentation({
+                doctorId: presentation.doctorId,
+                city: presentation.city,
+                selectedSlides: presentation.doctorSlides || [],
+                adminUid: adminUser.uid,
             });
-            
-            throw new Error('PPT generation is disabled.');
+
+            if (result.error) {
+                throw new Error(result.error);
+            }
+
+            toast({
+                title: 'Presentation Ready',
+                description: `PPT for ${presentation.doctorName} has been regenerated.`
+            });
+            forceRefetch();
+
         } catch (err: any) {
             console.error("Error generating presentation:", err);
             toast({ title: 'Generation Failed', description: err.message || 'An unknown error occurred.', variant: 'destructive'});

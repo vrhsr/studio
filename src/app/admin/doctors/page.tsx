@@ -50,6 +50,7 @@ import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { allSlides } from '@/lib/slides';
+import { generatePresentation } from '@/ai/flows/ppt-generation';
 
 export type Doctor = { 
   name: string;
@@ -98,7 +99,7 @@ export default function DoctorsPage() {
   }, [firestore]);
 
   const { data: doctors, isLoading: isLoadingDoctors, error: doctorsError } = useCollection<Doctor>(doctorsQuery);
-  const { data: presentations, isLoading: isLoadingPresentations } = useCollection<Presentation>(presentationsQuery);
+  const { data: presentations, isLoading: isLoadingPresentations, forceRefetch } = useCollection<Presentation>(presentationsQuery);
   const isLoading = isLoadingDoctors || isLoadingPresentations;
 
   const enrichedDoctors = React.useMemo((): EnrichedDoctor[] => {
@@ -155,15 +156,22 @@ export default function DoctorsPage() {
       setGeneratingId(doctorId);
 
       try {
-        // This functionality is temporarily disabled because Genkit is not configured.
-        toast({
-          variant: 'destructive',
-          title: 'Temporarily Disabled',
-          description: 'PPT generation is currently unavailable.'
+        const result = await generatePresentation({
+            doctorId,
+            city,
+            selectedSlides,
+            adminUid: adminUser.uid
         });
-        
-        throw new Error('PPT generation is disabled.');
 
+        if (result.error) {
+            throw new Error(result.error);
+        }
+
+        toast({
+            title: 'Presentation Ready',
+            description: `PPT for selected doctor has been generated and is available for download.`
+        });
+        forceRefetch();
 
       } catch (err: any) {
         console.error("Error during presentation generation/upsert:", err);
