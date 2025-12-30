@@ -81,7 +81,7 @@ export default function DoctorsPage() {
 
   const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
   const [doctorToDelete, setDoctorToDelete] = React.useState<WithId<Doctor> | null>(null);
-  const [isGenerating, startTransition] = useTransition();
+  const [isTransitioning, startTransition] = useTransition();
   const [generatingId, setGeneratingId] = React.useState<string | null>(null);
 
   const doctorsQuery = useMemoFirebase(() => {
@@ -106,6 +106,7 @@ export default function DoctorsPage() {
   const { data: presentations, isLoading: isLoadingPresentations, forceRefetch: refetchPresentations } = useCollection<Presentation>(presentationsQuery);
 
   const isLoading = isLoadingDoctors || isLoadingPresentations;
+  const isBusy = isTransitioning || generatingId;
 
   const handleGeneration = async (doctorId: string, doctorName: string, city: string, selectedSlides: number[]) => {
       if (!adminUser) {
@@ -220,79 +221,83 @@ export default function DoctorsPage() {
   
   const handleEditSlidesSave = async (slides: number[]) => {
     if (!editDoctor || !firestore) return;
-    const doctorRef = doc(firestore, 'doctors', editDoctor.id);
-    const updatedData = { selectedSlides: slides };
     
-    try {
-        await updateDoc(doctorRef, updatedData).catch(err => {
-            const contextualError = new FirestorePermissionError({
-                operation: 'update',
-                path: doctorRef.path,
-                requestResourceData: updatedData
+    startTransition(async () => {
+        const doctorRef = doc(firestore, 'doctors', editDoctor.id);
+        const updatedData = { selectedSlides: slides };
+        
+        try {
+            await updateDoc(doctorRef, updatedData).catch(err => {
+                const contextualError = new FirestorePermissionError({
+                    operation: 'update',
+                    path: doctorRef.path,
+                    requestResourceData: updatedData
+                });
+                errorEmitter.emit('permission-error', contextualError);
+                throw err;
             });
-            errorEmitter.emit('permission-error', contextualError);
-            throw err;
-        });
-        toast({
-            title: "Slides Updated",
-            description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
-        });
-        refetchDoctors();
-        await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
-    } catch (err) {
-        console.error("Error updating slides:", err);
-        toast({
-            variant: "destructive",
-            title: "Failed to Update Slides",
-            description: "Could not save slide changes. Please check the console for details."
-        });
-    } finally {
-        setEditDoctor(null);
-    }
+            toast({
+                title: "Slides Updated",
+                description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
+            });
+            refetchDoctors();
+            await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
+        } catch (err) {
+            console.error("Error updating slides:", err);
+            toast({
+                variant: "destructive",
+                title: "Failed to Update Slides",
+                description: "Could not save slide changes. Please check the console for details."
+            });
+        } finally {
+            setEditDoctor(null);
+        }
+    });
   }
 
   const handleDeleteDoctor = async () => {
     if (!doctorToDelete || !firestore) return;
     
-    const batch = writeBatch(firestore);
-    const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
-    const presentationsRef = collection(firestore, 'presentations');
-    const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
+    startTransition(async () => {
+        const batch = writeBatch(firestore);
+        const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
+        const presentationsRef = collection(firestore, 'presentations');
+        const q = query(presentationsRef, where('doctorId', '==', doctorToDelete.id));
 
-    try {
-      const snapshot = await getDocs(q);
-      if (!snapshot.empty) {
-        const presentationDocRef = snapshot.docs[0].ref;
-        batch.delete(presentationDocRef); 
-      }
+        try {
+          const snapshot = await getDocs(q);
+          if (!snapshot.empty) {
+            const presentationDocRef = snapshot.docs[0].ref;
+            batch.delete(presentationDocRef); 
+          }
 
-      batch.delete(doctorRef); 
+          batch.delete(doctorRef); 
 
-      await batch.commit().catch(err => {
-        const contextualError = new FirestorePermissionError({
-            operation: 'delete',
-            path: doctorRef.path,
-        });
-        errorEmitter.emit('permission-error', contextualError);
-        // Do not re-throw the error here, as it will crash the component
-      });
+          await batch.commit().catch(err => {
+            const contextualError = new FirestorePermissionError({
+                operation: 'delete',
+                path: doctorRef.path,
+            });
+            errorEmitter.emit('permission-error', contextualError);
+          });
 
-      toast({
-        title: 'Doctor Deleted',
-        description: `${doctorToDelete.name} and their associated presentation have been successfully deleted.`,
-      });
-      refetchDoctors(); // Manually refetch after deletion
+          toast({
+            title: 'Doctor Deleted',
+            description: `${doctorToDelete.name} and their associated presentation have been successfully deleted.`,
+          });
+          refetchDoctors();
 
-    } catch(err) {
-      console.error("Error deleting doctor and presentation:", err);
-      toast({
-        variant: "destructive",
-        title: "Failed to Delete Doctor",
-        description: "Could not delete the doctor. Please check the console."
-      });
-    } finally {
-      setDoctorToDelete(null);
-    }
+        } catch(err) {
+          console.error("Error deleting doctor and presentation:", err);
+          toast({
+            variant: "destructive",
+            title: "Failed to Delete Doctor",
+            description: "Could not delete the doctor. Please check the console."
+          });
+        } finally {
+          setDoctorToDelete(null);
+        }
+    });
   };
 
   return (
@@ -314,7 +319,7 @@ export default function DoctorsPage() {
           onDoctorAdded={handleDoctorAdded}
           defaultCity={cityFilter || undefined}
           triggerButton={
-            <Button disabled={isGenerating}>
+            <Button disabled={isBusy}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Add Doctor
             </Button>
@@ -356,20 +361,20 @@ export default function DoctorsPage() {
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0" disabled={isGenerating}>
+                        <Button variant="ghost" className="h-8 w-8 p-0" disabled={isBusy}>
                           <span className="sr-only">Open menu</span>
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)} disabled={isGenerating}>
+                        <DropdownMenuItem onClick={() => setEditDoctor(doctor)} disabled={isBusy}>
                           <Edit className="mr-2 h-4 w-4" /> Edit Slides
                         </DropdownMenuItem>
                         <DropdownMenuItem 
                             className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
                             onClick={() => setDoctorToDelete(doctor)}
-                            disabled={isGenerating}
+                            disabled={isBusy}
                         >
                           <Trash2 className="mr-2 h-4 w-4" /> Delete Doctor
                         </DropdownMenuItem>
@@ -394,7 +399,7 @@ export default function DoctorsPage() {
       <Dialog open={!!editDoctor} onOpenChange={(open) => !open && setEditDoctor(null)}>
         <DialogContent className="max-w-2xl">
           {editDoctor && (
-             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isGenerating} />
+             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isBusy} />
           )}
         </DialogContent>
       </Dialog>
@@ -412,7 +417,7 @@ export default function DoctorsPage() {
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleDeleteDoctor} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
             </AlertDialogFooter>
-        </AlertDialogContent>
+        AlertDialogContent>
       </AlertDialog>
     </div>
   );
