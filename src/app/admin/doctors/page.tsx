@@ -70,6 +70,7 @@ type Presentation = {
 
 type EnrichedDoctor = WithId<Doctor> & {
     presentationStatus?: 'ready' | 'pending' | 'error' | 'generating' | 'not-generated';
+    presentationError?: string;
 };
 
 export default function DoctorsPage() {
@@ -139,6 +140,8 @@ export default function DoctorsPage() {
       } catch (err: any) {
           console.error("Error during presentation generation/upsert:", err);
           toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.' });
+          // Force a refetch even on failure to get the error state from the DB
+          refetchPresentations();
       } finally {
           setIsSubmitting(null);
       }
@@ -152,7 +155,7 @@ export default function DoctorsPage() {
         const presentation = presentationMap.get(doctor.id);
         let status: EnrichedDoctor['presentationStatus'] = 'not-generated';
         
-        if (isSubmitting === `generate-${doctor.id}`) {
+        if (isSubmitting === `generate-${doctor.id}` || isSubmitting === `edit-slides-${doctor.id}` || isSubmitting === `add-${doctor.id}`) {
             status = 'generating';
         } else if (presentation?.error) {
             status = 'error';
@@ -162,19 +165,20 @@ export default function DoctorsPage() {
             status = 'ready';
         }
 
-        return { ...doctor, presentationStatus: status };
+        return { ...doctor, presentationStatus: status, presentationError: presentation?.error };
     });
   }, [doctors, presentations, isSubmitting]);
 
 
-  const getStatusBadge = (status?: EnrichedDoctor['presentationStatus']) => {
+  const getStatusBadge = (doctor: EnrichedDoctor) => {
+    const status = doctor.presentationStatus;
     switch (status) {
       case 'ready':
         return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
       case 'pending':
         return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
       case 'error':
-        return <Badge variant="destructive">Error</Badge>;
+        return <Badge variant="destructive" title={doctor.presentationError}>Error</Badge>;
       case 'generating':
         return <Badge className="bg-blue-100 text-blue-800 animate-pulse">Generating...</Badge>;
       default:
@@ -184,10 +188,11 @@ export default function DoctorsPage() {
 
 
   const handleDoctorAdded = async (newDoctor: Omit<Doctor, 'status'>) => {
-    if (!firestore) return;
+    if (!firestore || !adminUser) return;
     
-    setIsSubmitting('add');
+    let tempId: string | null = null;
     try {
+        setIsSubmitting('add-doctor');
         const doctorsCollection = collection(firestore, 'doctors');
         const docRef = await addDoc(doctorsCollection, newDoctor).catch(err => {
             const contextualError = new FirestorePermissionError({
@@ -198,6 +203,8 @@ export default function DoctorsPage() {
             errorEmitter.emit('permission-error', contextualError);
             throw err; 
         });
+        tempId = docRef.id;
+        setIsSubmitting(`add-${tempId}`);
         toast({
             title: "Doctor Added",
             description: `${newDoctor.name} has been successfully added. Generating presentation...`,
@@ -221,26 +228,25 @@ export default function DoctorsPage() {
   const handleEditSlidesSave = async (slides: number[]) => {
     if (!editDoctor || !firestore) return;
     
-    setIsSubmitting('edit-slides');
+    const originalDoctorId = editDoctor.id;
     try {
+        setIsSubmitting(`edit-slides-${originalDoctorId}`);
         const doctorRef = doc(firestore, 'doctors', editDoctor.id);
-        const updatedData = { selectedSlides: slides, dirty: true };
         
-        await updateDoc(doctorRef, updatedData).catch(err => {
-            const contextualError = new FirestorePermissionError({
-                operation: 'update',
-                path: doctorRef.path,
-                requestResourceData: updatedData
-            });
-            errorEmitter.emit('permission-error', contextualError);
-            throw err;
-        });
+        // We set `dirty: true` here so the UI can show a pending state immediately
+        const updatedData = { selectedSlides: slides };
+        await updateDoc(doctorRef, updatedData);
+
+        const presentationRef = doc(firestore, 'presentations', editDoctor.id);
+        await updateDoc(presentationRef, { dirty: true });
+        
         toast({
             title: "Slides Updated",
             description: `Slides for ${editDoctor.name} have been updated. Regenerating presentation...`,
         });
         setEditDoctor(null); // Close dialog on success before generation
         refetchDoctors();
+        refetchPresentations(); // refetch to show dirty state
         await handleGeneration(editDoctor.id, editDoctor.name, editDoctor.city, slides);
     } catch (err) {
         console.error("Error updating slides:", err);
@@ -251,15 +257,17 @@ export default function DoctorsPage() {
         });
     } finally {
         setIsSubmitting(null);
-        setEditDoctor(null);
+        if (editDoctor && originalDoctorId === editDoctor.id) {
+          setEditDoctor(null);
+        }
     }
   }
 
   const handleDeleteDoctor = async () => {
     if (!doctorToDelete || !firestore) return;
     
-    setIsSubmitting('delete');
     try {
+        setIsSubmitting(`delete-${doctorToDelete.id}`);
         const batch = writeBatch(firestore);
         const doctorRef = doc(firestore, 'doctors', doctorToDelete.id);
         const presentationsRef = collection(firestore, 'presentations');
@@ -279,6 +287,7 @@ export default function DoctorsPage() {
               path: doctorRef.path,
           });
           errorEmitter.emit('permission-error', contextualError);
+          throw err;
         });
 
         toast({
@@ -358,7 +367,7 @@ export default function DoctorsPage() {
                   <TableCell className="font-medium">{doctor.name}</TableCell>
                   <TableCell>{doctor.city}</TableCell>
                   <TableCell className="text-muted-foreground text-xs max-w-xs truncate">{doctor.selectedSlides.join(', ')}</TableCell>
-                  <TableCell>{getStatusBadge(doctor.presentationStatus)}</TableCell>
+                  <TableCell>{getStatusBadge(doctor)}</TableCell>
                   <TableCell className="text-right">
                     {doctor.presentationStatus === 'error' && (
                         <Button 
@@ -418,7 +427,7 @@ export default function DoctorsPage() {
       <Dialog open={!!editDoctor} onOpenChange={(open) => !open && setEditDoctor(null)}>
         <DialogContent className="max-w-2xl">
           {editDoctor && (
-             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isSubmitting === 'edit-slides'} />
+             <EditSlidesForm doctor={editDoctor} onSave={handleEditSlidesSave} isSaving={isSubmitting === `edit-slides-${editDoctor.id}`} />
           )}
         </DialogContent>
       </Dialog>
@@ -434,8 +443,8 @@ export default function DoctorsPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteDoctor} disabled={isSubmitting === 'delete'} className="bg-destructive hover:bg-destructive/90">
-                  {isSubmitting === 'delete' && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
+                <AlertDialogAction onClick={handleDeleteDoctor} disabled={!!isSubmitting} className="bg-destructive hover:bg-destructive/90">
+                  {isSubmitting && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
                   Delete
                 </AlertDialogAction>
             </AlertDialogFooter>

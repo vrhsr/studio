@@ -6,7 +6,6 @@ import { adminFirestore } from '@/lib/firebaseAdmin';
 import { allSlides } from '@/lib/slides';
 import { Timestamp } from 'firebase-admin/firestore';
 import { PDFDocument } from 'pdf-lib';
-import fetch from 'node-fetch';
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 // Define the input schema for the generation action
@@ -34,7 +33,9 @@ const s3 = new S3Client({
 
 export async function uploadToSupabase(fileBuffer: Buffer, fileName: string): Promise<string> {
   const bucket = process.env.SUPABASE_S3_BUCKET!;
-  const key = `${fileName}.pdf`;
+  // Sanitize fileName to be URL-safe
+  const safeFileName = fileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+  const key = `${safeFileName}.pdf`;
 
   await s3.send(
     new PutObjectCommand({
@@ -42,6 +43,7 @@ export async function uploadToSupabase(fileBuffer: Buffer, fileName: string): Pr
       Key: key,
       Body: fileBuffer,
       ContentType: "application/pdf",
+      ContentDisposition: `inline; filename="${safeFileName}.pdf"`
     })
   );
 
@@ -55,6 +57,7 @@ export async function uploadToSupabase(fileBuffer: Buffer, fileName: string): Pr
 export const generateAndUpsertPresentation = async (input: PdfGenerationInput) => {
   const validation = PdfGenerationInputSchema.safeParse(input);
   if (!validation.success) {
+    console.error("Invalid input for PDF generation:", validation.error.flatten());
     return { error: `Invalid input: ${validation.error.flatten().fieldErrors}` };
   }
 
@@ -72,13 +75,26 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
     const slidesToAdd = allSlides.filter(slide => selectedSlides.includes(slide.number)).sort((a,b) => a.number - b.number);
     
     for (const slide of slidesToAdd) {
-      const imgBytes = await fetch(slide.url).then(res => res.arrayBuffer());
-      let img;
-      if (slide.url.endsWith('.png')) {
-          img = await pdfDoc.embedPng(imgBytes);
-      } else {
-          img = await pdfDoc.embedJpg(imgBytes);
-      }
+        let imgBytes;
+        try {
+            imgBytes = await fetch(slide.url).then(res => res.arrayBuffer());
+        } catch (fetchError) {
+            console.error(`Failed to fetch image for slide ${slide.number} from ${slide.url}`, fetchError);
+            throw new Error(`Could not download image for slide number ${slide.number}.`);
+        }
+      
+        let img;
+        try {
+            if (slide.url.toLowerCase().endsWith('.png')) {
+                img = await pdfDoc.embedPng(imgBytes);
+            } else {
+                img = await pdfDoc.embedJpg(imgBytes);
+            }
+        } catch(embedError) {
+             console.error(`Failed to embed image for slide ${slide.number}. It might be corrupted or in an unsupported format.`, embedError);
+             throw new Error(`Could not process image for slide number ${slide.number}.`);
+        }
+
 
       // Use a standard 16:9 aspect ratio, e.g., 1280x720
       const page = pdfDoc.addPage([1280, 720]);
@@ -128,19 +144,37 @@ export const generateAndUpsertPresentation = async (input: PdfGenerationInput) =
     return { presentationId, pdfUrl: downloadUrl };
 
   } catch (err: any) {
-    console.error('Error in presentation generation action:', err);
-    // Also update the firestore doc with the error if possible
+    console.error('[generateAndUpsertPresentation] Critical Action Error:', err);
+    // Also update the firestore doc with the error if possible, so UI can reflect it.
     try {
       const presentationsRef = adminFirestore.collection('presentations');
       const q = presentationsRef.where('doctorId', '==', doctorId);
       const snapshot = await q.get();
       if (!snapshot.empty) {
-          await snapshot.docs[0].ref.update({ error: err.message, dirty: false });
+          const presentationDocRef = snapshot.docs[0].ref;
+          await presentationDocRef.update({ 
+              error: err.message || 'An unknown server error occurred.', 
+              dirty: false, // Set dirty to false as the generation attempt has completed (even if failed)
+              updatedAt: Timestamp.now(),
+              updatedBy: adminUid
+          });
+      } else {
+          // If no presentation document exists, create one with the error state.
+          await presentationsRef.add({
+              doctorId,
+              city,
+              pdfUrl: null,
+              updatedAt: Timestamp.now(),
+              updatedBy: adminUid,
+              dirty: false,
+              error: err.message || 'An unknown server error occurred.'
+          });
       }
     } catch (firestoreError) {
-        console.error("Failed to even write error state to Firestore:", firestoreError);
+        console.error("[generateAndUpsertPresentation] Failed to write error state to Firestore:", firestoreError);
     }
-
-    return { error: err.message || 'An unknown error occurred during generation.' };
+    
+    // Return a structured error to the client
+    return { error: err.message || 'An unknown error occurred during PDF generation.' };
   }
 };
