@@ -69,13 +69,9 @@ const autoGeneratePPTFlow = ai.defineFlow(
         }
       }
 
-      // 3. Generate the PPTX file as a blob
-      const pptxBlob = await pres.write({ outputType: 'blob' }) as Blob;
-      console.log('PPTX blob generated successfully.');
-      
-      // Convert Blob to Buffer for upload
-      const pptxBuffer = Buffer.from(await pptxBlob.arrayBuffer());
-
+      // 3. Generate the PPTX file as a nodebuffer
+      const pptxBuffer = await pres.write({ outputType: 'nodebuffer' }) as Buffer;
+      console.log('PPTX buffer generated successfully.');
 
       // 4. Upload the buffer to Firebase Storage
       const bucket = adminStorage.bucket();
