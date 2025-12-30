@@ -53,8 +53,9 @@ function AddCityDialog({
 
   const handleAddCity = async () => {
     if (!cityName.trim() || !citiesCollection) return;
+    const finalCityName = cityName.trim().toUpperCase();
     try {
-      addDoc(citiesCollection, { name: cityName.trim() }).catch(error => {
+      addDoc(citiesCollection, { name: finalCityName }).catch(error => {
         console.error('Error adding city: ', error);
         toast({
           variant: 'destructive',
@@ -65,7 +66,7 @@ function AddCityDialog({
           const contextualError = new FirestorePermissionError({
             operation: 'create',
             path: citiesCollection.path,
-            requestResourceData: { name: cityName.trim() },
+            requestResourceData: { name: finalCityName },
           });
           errorEmitter.emit('permission-error', contextualError);
         }
@@ -73,7 +74,7 @@ function AddCityDialog({
 
       toast({
         title: 'City Added',
-        description: `Successfully added "${cityName.trim()}" to the list of cities.`,
+        description: `Successfully added "${finalCityName}" to the list of cities.`,
       });
       setCityName('');
       setIsOpen(false);
@@ -95,7 +96,7 @@ function AddCityDialog({
           <DialogTitle>Add New City</DialogTitle>
           <DialogDescription>
             Enter the name of the new city to make it available for doctors and
-            representatives.
+            representatives. It will be saved in uppercase.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
@@ -104,7 +105,7 @@ function AddCityDialog({
             id="city-name"
             value={cityName}
             onChange={(e) => setCityName(e.target.value)}
-            placeholder="e.g., Chennai"
+            placeholder="e.g., CHENNAI"
           />
         </div>
         <DialogFooter>
