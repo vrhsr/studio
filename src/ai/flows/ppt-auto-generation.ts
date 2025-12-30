@@ -39,8 +39,8 @@ const autoGeneratePPTFlow = ai.defineFlow(
     try {
       // 1. Create a new presentation
       const pres = new PptxGenJS();
-      pres.layout = '16x9'; // Set the presentation layout to 16:9 widescreen
-      
+      pres.layout = '16x9';
+
       // 2. Fetch each image and add it to the presentation
       for (const url of slideUrls) {
         try {
@@ -52,7 +52,7 @@ const autoGeneratePPTFlow = ai.defineFlow(
           const imageBuffer = await response.arrayBuffer();
           // Convert ArrayBuffer to base64 string for pptxgenjs
           const imageBase64 = Buffer.from(imageBuffer).toString('base64');
-          
+
           const slide = pres.addSlide();
           slide.addImage({
             data: `data:image/jpeg;base64,${imageBase64}`,
