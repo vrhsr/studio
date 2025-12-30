@@ -6,7 +6,7 @@
  * It is protected by an admin-only guard. Non-admin users will see a "Permission Denied" message.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useTransition } from 'react';
 import {
   Card,
   CardContent,
@@ -58,6 +58,8 @@ import { AddRepDialog } from '../reps/AddRepDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { listAllUsers, setUserRole, setUserCity, deleteUser } from './actions';
+
 
 const RoleUserSchema = z.object({
   uid: z.string(),
@@ -67,7 +69,7 @@ const RoleUserSchema = z.object({
   role: z.enum(['admin', 'rep']).optional(),
   city: z.string().optional(),
 });
-type RoleUser = z.infer<typeof RoleUserSchema>;
+export type RoleUser = z.infer<typeof RoleUserSchema>;
 
 type City = { id: string, name: string };
 
@@ -89,7 +91,8 @@ const KING_ADMIN_EMAIL = 'mvrhsr@gmail.com';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<RoleUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isDataLoading, setIsDataLoading] = useState(true);
+  const [isSubmitting, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const firestore = useFirestore();
@@ -106,39 +109,55 @@ export default function UsersPage() {
   const { data: cities, isLoading: isLoadingCities } = useCollection<City>(citiesCollection);
 
   const fetchUsers = useCallback(async () => {
-    setIsLoading(true);
+    setIsDataLoading(true);
     setError(null);
-    // Temporarily disabled while fixing genkit issues
-    console.log("User fetching is temporarily disabled.");
-    setIsLoading(false);
-    // try {
-    //   const userList = await listAllUsers();
-    //   setUsers(userList);
-    // } catch (e: any) {
-    //   console.error('Failed to fetch users:', e);
-    //   setError('Could not load user data. This is likely a permissions issue with your backend environment. Ensure your service account credentials are set correctly.');
-    //   toast({
-    //     variant: 'destructive',
-    //     title: 'Error fetching users',
-    //     description: e.message || 'An unknown error occurred.',
-    //   });
-    // } finally {
-    //   setIsLoading(false);
-    // }
+    try {
+      const userList = await listAllUsers();
+      setUsers(userList);
+    } catch (e: any) {
+      console.error('Failed to fetch users:', e);
+      setError('Could not load user data. This is likely a permissions issue with your backend environment. Ensure your service account credentials are set correctly.');
+      toast({
+        variant: 'destructive',
+        title: 'Error fetching users',
+        description: e.message || 'An unknown error occurred.',
+      });
+    } finally {
+      setIsDataLoading(false);
+    }
   }, [toast]);
 
   useEffect(() => {
     if (!isUserLoading && currentUserRole === 'admin') {
       fetchUsers();
     } else if (!isUserLoading) {
-      setIsLoading(false);
+      setIsDataLoading(false);
     }
   }, [fetchUsers, currentUserRole, isUserLoading]);
   
 
   const proceedWithRoleChange = async () => {
     if (!roleChangeToConfirm) return;
-    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
+
+    startTransition(async () => {
+      try {
+        await setUserRole(roleChangeToConfirm.uid, roleChangeToConfirm.newRole);
+        toast({
+          title: 'Role Updated',
+          description: `${roleChangeToConfirm.displayName}'s role has been set to ${roleChangeToConfirm.newRole}.`,
+        });
+        await fetchUsers(); // Refresh the user list
+      } catch (err: any) {
+        console.error(err);
+        toast({
+          variant: 'destructive',
+          title: 'Failed to update role',
+          description: err.message || 'An unknown error occurred.',
+        });
+      } finally {
+        setRoleChangeToConfirm(null);
+      }
+    });
   };
 
   const initiateRoleChange = (uid: string, newRole: 'admin' | 'rep', displayName: string) => {
@@ -150,26 +169,92 @@ export default function UsersPage() {
         });
         return;
     }
-    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
+    // If setting a user to admin, show confirmation. Otherwise, proceed directly.
+    if (newRole === 'admin') {
+        setRoleChangeToConfirm({ uid, newRole, displayName });
+    } else {
+        proceedWithRoleChangeOnNoConfirm(uid, newRole, displayName);
+    }
   };
   
-  const proceedWithRoleChangeOnNoConfirm = async (uid: string, newRole: 'rep') => {
-     toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
+  const proceedWithRoleChangeOnNoConfirm = async (uid: string, newRole: 'rep', displayName: string) => {
+     startTransition(async () => {
+      try {
+        await setUserRole(uid, newRole);
+        toast({
+          title: 'Role Updated',
+          description: `${displayName}'s role has been set to ${newRole}.`,
+        });
+        await fetchUsers(); // Refresh the user list
+      } catch (err: any) {
+        console.error(err);
+        toast({
+          variant: 'destructive',
+          title: 'Failed to update role',
+          description: err.message || 'An unknown error occurred.',
+        });
+      }
+    });
   }
 
 
   const proceedWithCityChange = async () => {
     if (!cityChangeToConfirm) return;
-    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
+    startTransition(async () => {
+        try {
+            await setUserCity(cityChangeToConfirm.uid, cityChangeToConfirm.newCity);
+            toast({
+                title: 'City Updated',
+                description: `${cityChangeToConfirm.displayName}'s city has been changed to ${cityChangeToConfirm.newCity}.`,
+            });
+            await fetchUsers();
+        } catch (err: any) {
+            console.error(err);
+            toast({
+                variant: 'destructive',
+                title: 'Failed to update city',
+                description: err.message || 'An unknown error occurred.',
+            });
+        } finally {
+            setCityChangeToConfirm(null);
+        }
+    });
   };
 
   const initiateCityChange = (uid: string, newCity: string, user: RoleUser) => {
-    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
+     // If the user's role is not 'rep', don't do anything.
+    if (user.role !== 'rep') return;
+
+    setCityChangeToConfirm({
+        uid,
+        newCity,
+        oldCity: user.city || 'N/A',
+        displayName: user.displayName || user.email || 'this user'
+    });
   }
 
   const handleDeleteUser = async () => {
     if (!userToDelete) return;
-    toast({ title: "Temporarily Disabled", description: "This feature is currently unavailable."})
+    startTransition(async () => {
+        try {
+            await deleteUser(userToDelete.uid);
+            toast({
+                title: 'User Deleted',
+                description: `${userToDelete.displayName || userToDelete.email} has been permanently deleted.`,
+            });
+            await fetchUsers();
+        } catch (err: any) {
+             console.error(err);
+             toast({
+                variant: 'destructive',
+                title: 'Failed to delete user',
+                description: err.message || 'An unknown error occurred.',
+             });
+        } finally {
+            setUserToDelete(null);
+            setDeleteConfirmationInput('');
+        }
+    });
   };
   
   const handleOpenDeleteDialog = (user: RoleUser) => {
@@ -232,7 +317,7 @@ export default function UsersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
+          {isDataLoading ? (
             <div className="flex items-center justify-center gap-2 py-8">
                 <Loader className="h-5 w-5 animate-spin" />
                 <p>Loading users...</p>
@@ -268,7 +353,7 @@ export default function UsersPage() {
                           onValueChange={(value: 'admin' | 'rep') =>
                             initiateRoleChange(user.uid, value, user.displayName || user.email || 'this user')
                           }
-                          disabled={!canPerformAction}
+                          disabled={!canPerformAction || isSubmitting}
                         >
                           <SelectTrigger className="w-40">
                             <SelectValue placeholder="Select role...">
@@ -287,7 +372,7 @@ export default function UsersPage() {
                           onValueChange={(value: string) =>
                             initiateCityChange(user.uid, value, user)
                           }
-                          disabled={user.role !== 'rep' || isLoadingCities || !canPerformAction}
+                          disabled={user.role !== 'rep' || isLoadingCities || !canPerformAction || isSubmitting}
                         >
                           <SelectTrigger className="w-40">
                             <SelectValue placeholder={user.role !== 'rep' ? "N/A" : "Select city..."} />
@@ -306,7 +391,7 @@ export default function UsersPage() {
                          {canPerformAction && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
+                              <Button variant="ghost" className="h-8 w-8 p-0" disabled={isSubmitting}>
                                 <span className="sr-only">Open menu</span>
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
@@ -360,8 +445,9 @@ export default function UsersPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleDeleteUser} 
-              disabled={deleteConfirmationInput !== 'DELETE'}
+              disabled={deleteConfirmationInput !== 'DELETE' || isSubmitting}
               className="bg-destructive hover:bg-destructive/90">
+              {isSubmitting && <Loader className="mr-2 h-4 w-4 animate-spin" />}
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -379,7 +465,8 @@ export default function UsersPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setRoleChangeToConfirm(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={proceedWithRoleChange}>
+            <AlertDialogAction onClick={proceedWithRoleChange} disabled={isSubmitting}>
+              {isSubmitting && <Loader className="mr-2 h-4 w-4 animate-spin" />}
               Confirm
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -397,7 +484,8 @@ export default function UsersPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setCityChangeToConfirm(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={proceedWithCityChange}>
+            <AlertDialogAction onClick={proceedWithCityChange} disabled={isSubmitting}>
+              {isSubmitting && <Loader className="mr-2 h-4 w-4 animate-spin" />}
               Confirm
             </AlertDialogAction>
           </AlertDialogFooter>
