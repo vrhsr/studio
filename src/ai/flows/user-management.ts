@@ -249,14 +249,6 @@ const bootstrapFirstAdminFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), message: z.string() }),
   },
   async (uid) => {
-    // Hardcoded UID for the first admin.
-    const FIRST_ADMIN_UID = "i7RKC6FSN5VTnRQTgbkDKieEFcz1";
-    if (uid !== FIRST_ADMIN_UID) {
-      const message = `Bootstrap failed: Input UID "${uid}" does not match the target UID "${FIRST_ADMIN_UID}".`;
-      console.error(message);
-      return { success: false, message };
-    }
-
     try {
       // Get existing claims to avoid overwriting them.
       const userRecord = await adminAuth.getUser(uid);
