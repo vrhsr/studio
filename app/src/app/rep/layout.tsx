@@ -61,28 +61,32 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   const isUserLoading = isAuthLoading || isProfileLoading;
 
   useEffect(() => {
-    // Only redirect if we are online and definitely have no user.
-    // If offline, we trust the cached session and don't redirect.
-    if (!isUserLoading && !isOffline && (!user || role !== 'rep')) {
+    // We only want to check for redirection once the auth state is fully resolved.
+    if (isUserLoading) {
+      return; // Wait until we know if a user is logged in or not.
+    }
+
+    // If we're not loading and we're not offline, and the user is not a 'rep', then redirect.
+    if (!isOffline && (!user || role !== 'rep')) {
       router.push('/rep-login');
     }
   }, [user, role, isUserLoading, isOffline, router]);
 
-  // While loading, or if offline and no user data is cached yet, show loader.
-  // This prevents the redirect from happening prematurely on an offline app-load.
-  if (isUserLoading || (isOffline && !user)) {
-    if (!user && !isUserLoading) {
-      // This is the case for a first-time offline visit with no cached user
-    } else {
-       return (
-        <div className="flex h-screen items-center justify-center">
-          <Loader className="h-12 w-12 animate-spin text-primary" />
-        </div>
-      );
-    }
+  // While loading auth state, show a loader.
+  // This is the key change: we prevent the app from rendering children (or redirecting)
+  // until we are certain about the user's auth status.
+  if (isUserLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
   }
   
-  // If we are definitely online and the user is not a rep, we can safely show the loader before redirect kicks in.
+  // If we have passed the loading stage and there's still no 'rep' user (and we are online),
+  // a redirect is imminent. We can show a loader to make the transition smoother.
+  // We check for `!isOffline` because if we are offline, we want to allow access to cached pages
+  // even if the `user` object is temporarily null.
   if (!isOffline && (!user || role !== 'rep')) {
      return (
       <div className="flex h-screen items-center justify-center">
@@ -99,7 +103,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
     router.push('/');
   };
 
-  // Render children if we have a user (even if offline)
+  // Render children if we have a user (even if offline) or if we are offline (to allow PWA access)
   return (
     <div className="flex min-h-screen flex-col">
         <OfflineBanner />
