@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -149,7 +150,7 @@ export default function RepDoctorsPage() {
        <Card>
         <CardHeader>
           <CardTitle>Your Assigned Doctors</CardTitle>
-          <CardDescription>View, download, or save presentations for offline use.</CardDescription>
+          <CardDescription>View and download presentations.</CardDescription>
         </CardHeader>
         <CardContent>
            {presentationsError ? (

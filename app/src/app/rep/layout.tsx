@@ -1,8 +1,9 @@
+
 'use client';
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { LogOut, Stethoscope, Loader, PlusCircle } from 'lucide-react';
+import { LogOut, Stethoscope, Loader } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -16,7 +17,6 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { OfflineBanner } from '@/components/OfflineBanner';
 import { doc } from 'firebase/firestore';
 
 type UserProfile = {
@@ -25,7 +25,6 @@ type UserProfile = {
 
 export default function RepLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const auth = useAuth();
   const { user, role, isUserLoading: isAuthLoading } = useUser();
   const firestore = useFirestore();
@@ -63,7 +62,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-        <OfflineBanner />
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
             <div className="flex items-center gap-4">
                  <Link href="/rep" className="flex items-center gap-2">
