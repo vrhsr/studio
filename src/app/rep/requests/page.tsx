@@ -123,11 +123,19 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
         setIsSubmitting(false);
     }, 200);
   }
+  
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      handleClose();
+    } else {
+      setIsOpen(true);
+    }
+  };
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button onClick={() => setIsOpen(true)}>
+        <Button>
           <PlusCircle className="mr-2 h-4 w-4" /> New Request
         </Button>
       </DialogTrigger>
