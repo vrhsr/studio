@@ -4,7 +4,7 @@ import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore'
-import { getAnalytics } from "firebase/analytics";
+import { getAnalytics, isSupported } from "firebase/analytics";
 
 // IMPORTANT: DO NOT MODIFY THIS FUNCTION
 export function initializeFirebase() {
@@ -36,7 +36,12 @@ export function initializeFirebase() {
 export function getSdks(firebaseApp: FirebaseApp) {
   let analytics;
   if (typeof window !== 'undefined') {
-    analytics = getAnalytics(firebaseApp);
+    // Only initialize Analytics if it is supported by the browser.
+    isSupported().then((supported) => {
+        if (supported) {
+            analytics = getAnalytics(firebaseApp);
+        }
+    });
   }
   return {
     firebaseApp,
