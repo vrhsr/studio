@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -64,15 +65,6 @@ type Presentation = {
   dirty: boolean;
 };
 
-type Activity = {
-    id: string;
-    userId: string;
-    action: string;
-    subject: string;
-    createdAt: Timestamp;
-}
-
-
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
 
@@ -99,10 +91,6 @@ export default function AdminDashboardPage() {
     () => (firestore ? collection(firestore, 'requests') : null),
     [firestore]
   );
-  const activityCollection = useMemoFirebase(
-      () => (firestore ? collection(firestore, 'activity') : null),
-      [firestore]
-  )
 
   // useCollection is still useful for realtime updates on other collections
   const { data: doctors, isLoading: isLoadingDoctors } =
@@ -113,22 +101,19 @@ export default function AdminDashboardPage() {
     useCollection<City>(citiesCollection);
   const { data: requests, isLoading: isLoadingRequests } =
     useCollection<Request>(requestsCollection);
-  const { data: activities, isLoading: isLoadingActivities } = 
-    useCollection<Activity>(activityCollection);
 
   const isLoading =
     isLoadingUsersSWR ||
     isLoadingDoctors ||
     isLoadingPresentations ||
     isLoadingCities ||
-    isLoadingRequests ||
-    isLoadingActivities;
+    isLoadingRequests;
     
   const userMap = useMemo(() => new Map(allUsers?.map(u => [u.uid, u])), [allUsers]);
   const doctorMap = useMemo(() => new Map(doctors?.map(d => [d.id, d.name])), [doctors]);
 
   const recentActivity = useMemo(() => {
-    if (!presentations && !requests && !allUsers && !activities) return [];
+    if (!presentations && !requests && !allUsers) return [];
 
     const presentationActivities = (presentations || []).map(p => {
         const actingUser = userMap.get(p.updatedBy);
@@ -164,26 +149,11 @@ export default function AdminDashboardPage() {
         isError: false,
     }));
 
-    const otherActivities = (activities || []).map(a => {
-        const actingUser = userMap.get(a.userId);
-        const byText = actingUser
-            ? `${actingUser.displayName} (${actingUser.role})`
-            : 'Admin';
-        return {
-            type: 'activity',
-            action: a.action,
-            subject: a.subject,
-            by: byText,
-            time: a.createdAt.toDate(),
-            isError: false
-        }
-    });
-
-    return [...presentationActivities, ...requestActivities, ...userActivities, ...otherActivities]
+    return [...presentationActivities, ...requestActivities, ...userActivities]
         .sort((a,b) => b.time.getTime() - a.time.getTime())
         .slice(0, 5); // Get the top 5 most recent activities
 
-  }, [presentations, requests, allUsers, activities, userMap, doctorMap]);
+  }, [presentations, requests, allUsers, userMap, doctorMap]);
 
 
   const stats = useMemo(() => {

@@ -21,7 +21,6 @@ import {
   deleteDoc,
   doc,
   CollectionReference,
-  serverTimestamp,
 } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import {
@@ -66,24 +65,12 @@ function AddCityDialog({
   const [cityName, setCityName] = React.useState('');
   const [isOpen, setIsOpen] = React.useState(false);
   const { toast } = useToast();
-  const firestore = useFirestore();
-  const { user } = useUser();
 
   const handleAddCity = async () => {
-    if (!cityName.trim() || !citiesCollection || !firestore || !user) return;
+    if (!cityName.trim() || !citiesCollection) return;
     const finalCityName = cityName.trim().toUpperCase();
     try {
       const cityDocRef = await addDoc(citiesCollection, { name: finalCityName });
-
-      // Log activity
-      const activityCollection = collection(firestore, 'activity');
-      addDoc(activityCollection, {
-        userId: user.uid,
-        action: 'Created City',
-        subject: finalCityName,
-        createdAt: serverTimestamp(),
-      });
-
       toast({
         title: 'City Added',
         description: `Successfully added "${finalCityName}" to the list of cities.`,
@@ -347,5 +334,3 @@ export default function CitiesPage() {
     </TooltipProvider>
   );
 }
-
-    

@@ -25,7 +25,6 @@ import { Input } from '@/components/ui/input';
 import { Loader, Copy, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { createUser } from '../users/actions';
-import { useUser } from '@/firebase';
 
 type City = {
   id: string;
@@ -83,7 +82,6 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
   const [city, setCity] = React.useState<string | undefined>(defaultCity);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-  const { user: actor } = useUser();
 
   const { toast } = useToast();
   
@@ -116,10 +114,6 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
         })
         return;
     }
-    if (!actor) {
-        toast({ variant: 'destructive', title: 'Authentication Error', description: 'Could not identify the current admin user.'});
-        return;
-    }
     setIsSubmitting(true);
     try {
       const result = await createUser({
@@ -128,7 +122,6 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
         phone,
         city: role === 'rep' ? city! : 'N/A', // City is not applicable for admins
         role,
-        actorId: actor.uid,
       });
       
       const roleName = role === 'admin' ? 'Admin' : 'Representative';

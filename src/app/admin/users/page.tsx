@@ -137,12 +137,12 @@ export default function UsersPage() {
   
 
   const proceedWithRoleChange = async () => {
-    if (!roleChangeToConfirm || !currentUser) return;
+    if (!roleChangeToConfirm) return;
     const { uid, newRole, displayName } = roleChangeToConfirm;
 
     startTransition(async () => {
       try {
-        await setUserRole(uid, newRole, currentUser.uid, displayName);
+        await setUserRole(uid, newRole);
         toast({
           title: 'Role Updated',
           description: `${displayName}'s role has been set to ${newRole}. The user must log out and log back in for the changes to apply.`,
@@ -179,10 +179,9 @@ export default function UsersPage() {
   };
   
   const proceedWithRoleChangeOnNoConfirm = async (uid: string, newRole: 'rep', displayName: string) => {
-    if (!currentUser) return;
      startTransition(async () => {
       try {
-        await setUserRole(uid, newRole, currentUser.uid, displayName);
+        await setUserRole(uid, newRole);
         toast({
           title: 'Role Updated',
           description: `${displayName}'s role has been set to ${newRole}. The user must log out and log back in for the changes to apply.`,
@@ -201,14 +200,14 @@ export default function UsersPage() {
 
 
   const proceedWithCityChange = async () => {
-    if (!cityChangeToConfirm || !currentUser) return;
-    const { uid, newCity, displayName } = cityChangeToConfirm;
+    if (!cityChangeToConfirm) return;
+    const { uid, newCity } = cityChangeToConfirm;
     startTransition(async () => {
         try {
-            await setUserCity(uid, newCity, currentUser.uid, displayName);
+            await setUserCity(uid, newCity);
             toast({
                 title: 'City Updated',
-                description: `${displayName}'s city has been changed to ${newCity}. The user must log out and log back in for the changes to apply.`,
+                description: `${cityChangeToConfirm.displayName}'s city has been changed to ${newCity}. The user must log out and log back in for the changes to apply.`,
             });
             await fetchUsers();
         } catch (err: any) {
@@ -237,17 +236,13 @@ export default function UsersPage() {
   }
 
   const handleDeleteUser = async () => {
-    if (!userToDelete || !currentUser) return;
-    
-    const { uid, displayName, email } = userToDelete;
-    const targetName = displayName || email || 'this user';
-    
+    if (!userToDelete) return;
     startTransition(async () => {
         try {
-            await deleteUser(uid, currentUser.uid, targetName);
+            await deleteUser(userToDelete.uid);
             toast({
                 title: 'User Deleted',
-                description: `${targetName} has been permanently deleted.`,
+                description: `${userToDelete.displayName || userToDelete.email} has been permanently deleted.`,
             });
             await fetchUsers();
         } catch (err: any) {
