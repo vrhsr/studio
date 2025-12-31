@@ -22,7 +22,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Loader } from 'lucide-react';
+import { Loader, Copy, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { createUser } from '../users/actions';
 
@@ -37,6 +37,41 @@ interface AddRepDialogProps {
   defaultCity?: string;
   onRepAdded: () => void;
   triggerButton: React.ReactNode;
+}
+
+function PasswordDisplay({ password }: { password?: string }) {
+  const [hasCopied, setHasCopied] = React.useState(false);
+  const { toast } = useToast();
+
+  const handleCopy = () => {
+    if (password) {
+      navigator.clipboard.writeText(password).then(() => {
+        setHasCopied(true);
+        setTimeout(() => setHasCopied(false), 2000); // Reset after 2s
+      }).catch(err => {
+        console.error("Failed to copy password: ", err);
+        toast({
+          variant: 'destructive',
+          title: 'Copy Failed',
+          description: 'Could not copy password to clipboard.'
+        })
+      });
+    }
+  }
+
+  if (!password) return null;
+
+  return (
+    <div className="flex items-center space-x-2 my-2">
+      <p className="font-mono text-sm bg-muted text-foreground p-2 rounded-md flex-grow">
+        {password}
+      </p>
+      <Button variant="outline" size="icon" onClick={handleCopy}>
+        {hasCopied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+        <span className="sr-only">Copy password</span>
+      </Button>
+    </div>
+  )
 }
 
 export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded, triggerButton }: AddRepDialogProps) {
@@ -96,9 +131,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
         description: (
           <div>
             <p>{name} has been added. Their temporary password is:</p>
-            <p className="font-mono text-sm bg-muted text-foreground p-2 rounded-md my-2">
-              {result.temporaryPassword}
-            </p>
+            <PasswordDisplay password={result.temporaryPassword} />
             <p>They should change this after their first login.</p>
           </div>
         ),
