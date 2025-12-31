@@ -187,7 +187,7 @@ export default function RepDoctorsPage() {
                     <TableCell className="text-right space-x-2">
                       <Button asChild variant="outline" size="sm" disabled={!p.pdfUrl}>
                         <Link href={`/rep/pdf/viewer?url=${encodeURIComponent(p.pdfUrl || '')}`} target="_blank">
-                          <Eye className="mr-2 h-4 w-4" /> View
+                          <Eye className="mr-2 h-4 w-4" /> Present
                         </Link>
                       </Button>
                       <Button asChild variant="default" size="sm" disabled={!p.pdfUrl}>

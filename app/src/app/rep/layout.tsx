@@ -61,6 +61,12 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   const isUserLoading = isAuthLoading || isProfileLoading;
 
   useEffect(() => {
+    // If we are on the viewer page, don't run the auth check.
+    // The viewer is in a new tab and will handle its own loading state.
+    if (pathname.includes('/rep/pdf/viewer')) {
+      return;
+    }
+
     // We only want to check for redirection once the auth state is fully resolved.
     if (isUserLoading) {
       return; // Wait until we know if a user is logged in or not.
@@ -70,11 +76,13 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
     if (!isOffline && (!user || role !== 'rep')) {
       router.push('/rep-login');
     }
-  }, [user, role, isUserLoading, isOffline, router]);
+  }, [user, role, isUserLoading, isOffline, router, pathname]);
 
-  // While loading auth state, show a loader.
-  // This is the key change: we prevent the app from rendering children (or redirecting)
-  // until we are certain about the user's auth status.
+  // If we are on the viewer page, we render the children directly without the layout shell.
+  if (pathname.includes('/rep/pdf/viewer')) {
+    return <>{children}</>;
+  }
+
   if (isUserLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -83,10 +91,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
     );
   }
   
-  // If we have passed the loading stage and there's still no 'rep' user (and we are online),
-  // a redirect is imminent. We can show a loader to make the transition smoother.
-  // We check for `!isOffline` because if we are offline, we want to allow access to cached pages
-  // even if the `user` object is temporarily null.
   if (!isOffline && (!user || role !== 'rep')) {
      return (
       <div className="flex h-screen items-center justify-center">
@@ -103,7 +107,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
     router.push('/');
   };
 
-  // Render children if we have a user (even if offline) or if we are offline (to allow PWA access)
   return (
     <div className="flex min-h-screen flex-col">
         <OfflineBanner />
