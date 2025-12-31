@@ -14,7 +14,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
 const { getDocument } = pdfjsLib;
 
 // Worker setup
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js?v=4.5.136';
 
 
 function PDFError({ message }: { message: string }) {
@@ -89,7 +89,7 @@ function PDFViewer() {
         return;
     }
     
-    // The viewer uses the proxy route to fetch the PDF.
+    // The viewer now receives the raw Supabase URL and calls the proxy route itself.
     const actualPdfSrc = `/api/view-pdf?url=${encodeURIComponent(pdfUrlFromParams)}`;
 
     const loadingTask = getDocument({ url: actualPdfSrc, withCredentials: false });
