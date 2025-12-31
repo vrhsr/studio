@@ -15,6 +15,7 @@ import {
   PlusCircle,
   ArrowRight,
   Loader,
+  FileCheck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -26,6 +27,11 @@ type Request = {
   repId: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: Timestamp;
+};
+type Presentation = {
+  dirty: boolean;
+  error?: string;
+  pdfUrl?: string;
 };
 type UserProfile = {
   city: string;
@@ -53,20 +59,27 @@ export default function RepDashboardPage() {
     return query(collection(firestore, 'requests'), where('repId', '==', user.uid));
   }, [firestore, user?.uid]);
 
+  const presentationsQuery = useMemoFirebase(() => {
+    if (!firestore || !repCity) return null;
+    return query(collection(firestore, 'presentations'), where('city', '==', repCity));
+  }, [firestore, repCity]);
+
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
   const { data: requests, isLoading: isLoadingRequests } = useCollection<Request>(requestsQuery);
+  const { data: presentations, isLoading: isLoadingPresentations } = useCollection<Presentation>(presentationsQuery);
   
-  const isLoading = isAuthLoading || isProfileLoading || isLoadingDoctors || isLoadingRequests;
+  const isLoading = isAuthLoading || isProfileLoading || isLoadingDoctors || isLoadingRequests || isLoadingPresentations;
   
   const dashboardStats = useMemo(() => {
     const pendingRequests = requests?.filter(r => r.status === 'pending').length || 0;
+    const readyPpts = presentations?.filter(p => p.pdfUrl && !p.dirty && !p.error).length || 0;
 
     return [
       {
-        title: 'Doctors & Presentations',
+        title: 'Presentations Ready',
         description: 'View and download presentations for your doctors',
-        count: doctors?.length?.toString() ?? '0',
-        icon: HeartPulse,
+        count: readyPpts.toString(),
+        icon: FileCheck,
         href: '/rep/doctors',
         color: 'text-primary',
       },
@@ -87,7 +100,7 @@ export default function RepDashboardPage() {
         color: 'text-accent',
       },
     ];
-  }, [doctors, requests]);
+  }, [doctors, requests, presentations]);
 
   if (isLoading) {
     return (
