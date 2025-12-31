@@ -67,6 +67,21 @@ function PDFViewer() {
     }
   }, [pdfDoc]);
   
+  const startPresentation = useCallback(() => {
+    const elem = containerRef.current;
+    if (elem?.requestFullscreen) {
+        elem.requestFullscreen().catch(err => {
+            console.warn("Could not enter fullscreen automatically:", err.message);
+        }).then(() => setIsPresenting(true));
+    }
+  }, []);
+
+  const exitPresentation = () => {
+     if (document.fullscreenElement) {
+        document.exitFullscreen().then(() => setIsPresenting(false));
+     }
+  }
+
   useEffect(() => {
     if (!pdfUrlFromParams) {
         setError("No PDF URL provided.");
@@ -100,25 +115,18 @@ function PDFViewer() {
     }
   }, [pdfDoc, currentPage, renderPage]);
 
+  // Automatically start presentation when PDF is loaded
+  useEffect(() => {
+    if (pdfDoc && !isLoading) {
+      startPresentation();
+    }
+  }, [pdfDoc, isLoading, startPresentation]);
+
   const goToPrevPage = () => setCurrentPage(p => Math.max(1, p - 1));
   const goToNextPage = () => setCurrentPage(p => Math.min(totalPages, p + 1));
   
-  const startPresentation = () => {
-    const elem = containerRef.current;
-    if (elem?.requestFullscreen) {
-        elem.requestFullscreen().then(() => setIsPresenting(true));
-    }
-  }
-
-  const exitPresentation = () => {
-     if (document.fullscreenElement) {
-        document.exitFullscreen().then(() => setIsPresenting(false));
-     }
-  }
-  
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-        if (!isPresenting) return;
         if (e.key === "ArrowRight") goToNextPage();
         if (e.key === "ArrowLeft") goToPrevPage();
         if (e.key === "Escape") exitPresentation();
@@ -127,6 +135,8 @@ function PDFViewer() {
     const handleFullscreenChange = () => {
         if (!document.fullscreenElement) {
             setIsPresenting(false);
+        } else {
+            setIsPresenting(true);
         }
     };
     
@@ -137,7 +147,7 @@ function PDFViewer() {
         document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
 
-  }, [isPresenting, totalPages, currentPage, goToNextPage, goToPrevPage]);
+  }, [totalPages, currentPage]);
 
 
   if (isLoading) {
@@ -152,42 +162,42 @@ function PDFViewer() {
   if (error) return <PDFError message={error}/>;
 
   return (
-    <div ref={containerRef} className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background p-4">
-        {/* Top Controls */}
-        <div className="absolute top-4 left-4 z-10">
-            <Button asChild variant="secondary" size="sm">
-                <Link href="/rep/doctors">
-                    <ArrowLeft className="mr-2 h-4 w-4"/> Back
-                </Link>
-            </Button>
-        </div>
+    <div ref={containerRef} className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black p-4">
+        {/* Top Controls - only visible if NOT in presentation mode */}
+        {!isPresenting && (
+            <div className="absolute top-4 left-4 z-10">
+                <Button asChild variant="secondary" size="sm">
+                    <Link href="/rep/doctors">
+                        <ArrowLeft className="mr-2 h-4 w-4"/> Back
+                    </Link>
+                </Button>
+            </div>
+        )}
         
         {/* Main Canvas */}
         <div className="flex-grow flex items-center justify-center w-full h-full max-h-[calc(100vh-8rem)]">
-            <canvas ref={canvasRef} className="max-w-full max-h-full object-contain shadow-lg rounded-md border" />
+            <canvas ref={canvasRef} className="max-w-full max-h-full object-contain" />
         </div>
 
         {/* Bottom Controls */}
         <div className="absolute bottom-4 left-0 right-0 z-10 flex items-center justify-center gap-4">
-           {!isPresenting ? (
-             <Button onClick={startPresentation} size="lg">
-                <Expand className="mr-2 h-5 w-5"/> Start Presentation
-             </Button>
-           ) : (
-             <div className="flex items-center gap-4 rounded-full bg-background/80 p-2 shadow-lg backdrop-blur-sm border">
-                <Button variant="ghost" size="icon" onClick={goToPrevPage} disabled={currentPage <= 1}>
+           {isPresenting ? (
+             <div className="flex items-center gap-4 rounded-full bg-black/50 p-2 shadow-lg backdrop-blur-sm border border-white/20 text-white">
+                <Button variant="ghost" size="icon" onClick={goToPrevPage} disabled={currentPage <= 1} className="text-white hover:bg-white/20 hover:text-white">
                     <ChevronLeft className="h-6 w-6"/>
                 </Button>
-                <span className="text-sm font-medium tabular-nums text-foreground">
+                <span className="text-sm font-medium tabular-nums">
                     {currentPage} / {totalPages}
                 </span>
-                <Button variant="ghost" size="icon" onClick={goToNextPage} disabled={currentPage >= totalPages}>
+                <Button variant="ghost" size="icon" onClick={goToNextPage} disabled={currentPage >= totalPages} className="text-white hover:bg-white/20 hover:text-white">
                     <ChevronRight className="h-6 w-6"/>
                 </Button>
-                 <Button variant="ghost" size="icon" onClick={exitPresentation}>
+                 <Button variant="ghost" size="icon" onClick={exitPresentation} className="text-white hover:bg-white/20 hover:text-white">
                     <Minimize className="h-5 w-5"/>
                 </Button>
              </div>
+           ) : (
+             <p className="text-sm text-muted-foreground">Press F11 or the button to enter presentation mode.</p>
            )}
         </div>
     </div>
