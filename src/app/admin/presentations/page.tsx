@@ -455,23 +455,15 @@ function PresentationsComponent() {
                           Generate
                         </Button>
                        ) : (
-                        <>
-                            <Button 
-                                variant="outline" 
-                                size="sm" 
-                                onClick={() => window.open(presentation.pdfUrl, '_blank')}
-                                disabled={!presentation.pdfUrl || isTransitioning || !!generatingId}
-                            >
-                                <Eye className="mr-2 h-4 w-4" />
-                                View
-                            </Button>
-                            <Button asChild variant="default" size="sm" disabled={!presentation.pdfUrl}>
-                                <a href={presentation.pdfUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Download
-                                </a>
-                            </Button>
-                        </>
+                        <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={() => window.open(presentation.pdfUrl, '_blank')}
+                            disabled={!presentation.pdfUrl || isTransitioning || !!generatingId}
+                        >
+                            <Eye className="mr-2 h-4 w-4" />
+                            View
+                        </Button>
                        )}
                        <DropdownMenu>
                           <DropdownMenuTrigger asChild>
