@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { LogOut, Stethoscope, Loader, Mail } from 'lucide-react';
+import { LogOut, Stethoscope, Loader, PlusCircle } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -26,7 +26,7 @@ type UserProfile = {
 
 const navItems = [
     { href: '/rep/doctors', icon: Stethoscope, label: 'Doctors & PPTs' },
-    { href: '/rep/requests', icon: Mail, label: 'Request Changes' },
+    { href: '/rep/requests', icon: PlusCircle, label: 'Propose Doctor' },
 ]
 
 export default function RepLayout({ children }: { children: React.ReactNode }) {

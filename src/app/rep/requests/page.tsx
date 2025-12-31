@@ -10,7 +10,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, PlusCircle, FileQuestion, Send, ChevronsUpDown } from 'lucide-react';
+import { Loader, PlusCircle, FileQuestion } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, query, where, Timestamp, addDoc, doc } from 'firebase/firestore';
 import {
@@ -23,21 +23,8 @@ import {
   DialogClose,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from '@/components/ui/table';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -45,41 +32,44 @@ import { Badge } from '@/components/ui/badge';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { EditSlidesForm } from '@/app/admin/doctors/AddDoctorDialog';
-import { Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 type Doctor = { id: string; name: string; city: string; selectedSlides: number[] };
 type UserProfile = { city: string };
-type Request = { doctorId: string; status: 'pending' | 'approved' | 'rejected'; createdAt: Timestamp; selectedSlides: number[] };
+type Request = { 
+    doctorId?: string; 
+    doctorName?: string;
+    doctorCity?: string;
+    status: 'pending' | 'approved' | 'rejected'; 
+    createdAt: Timestamp; 
+    selectedSlides: number[];
+};
 
-function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[], repId: string, onSubmitted: () => void }) {
-  const [step, setStep] = useState<'select' | 'slides'>('select');
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+function AddDoctorRequestDialog({ repId, repCity, onSubmitted }: { repId: string; repCity: string; onSubmitted: () => void }) {
+  const [step, setStep] = useState<'details' | 'slides'>('details');
+  const [doctorName, setDoctorName] = useState('');
+  const [proposedDoctor, setProposedDoctor] = useState<Partial<Doctor> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [popoverOpen, setPopoverOpen] = useState(false);
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const handleDoctorSelect = (doctor: Doctor) => {
-    setSelectedDoctor(doctor);
-    setPopoverOpen(false); // Close popover on select
-  };
-
   const handleNext = () => {
-    if (selectedDoctor) {
+    if (doctorName.trim()) {
+      const finalName = doctorName.trim().startsWith('Dr.') ? doctorName.trim() : `Dr. ${doctorName.trim()}`;
+      setProposedDoctor({ name: finalName, city: repCity });
       setStep('slides');
     }
   }
 
   const handleSlideSave = async (slides: number[]) => {
-    if (!firestore || !selectedDoctor) return;
+    if (!firestore || !proposedDoctor) return;
     
     setIsSubmitting(true);
     const requestsCollection = collection(firestore, 'requests');
     const newRequest = {
         repId,
-        doctorId: selectedDoctor.id,
+        doctorName: proposedDoctor.name,
+        doctorCity: proposedDoctor.city,
         selectedSlides: slides,
         status: 'pending' as const,
         createdAt: Timestamp.now()
@@ -98,7 +88,7 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
 
         toast({
             title: "Request Submitted",
-            description: "Your slide change request has been sent for admin review.",
+            description: "Your proposal to add a new doctor has been sent for admin review.",
         });
         onSubmitted();
         handleClose();
@@ -118,8 +108,9 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
   const handleClose = () => {
     setIsOpen(false);
     setTimeout(() => {
-        setStep('select');
-        setSelectedDoctor(null);
+        setStep('details');
+        setDoctorName('');
+        setProposedDoctor(null);
         setIsSubmitting(false);
     }, 200);
   }
@@ -136,75 +127,41 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>
-          <PlusCircle className="mr-2 h-4 w-4" /> New Request
+          <PlusCircle className="mr-2 h-4 w-4" /> Add Doctor & Propose PPT
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
-        {step === 'select' ? (
+        {step === 'details' ? (
           <>
             <DialogHeader>
-              <DialogTitle>Request a Slide Change</DialogTitle>
+              <DialogTitle>Propose a New Doctor</DialogTitle>
               <DialogDescription>
-                Select a doctor to propose changes for their presentation. You can type to search.
+                Enter the name of the new doctor you want to add. They will be assigned to your city, <span className="font-bold">{repCity}</span>. The "Dr." prefix will be added automatically.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
                 <div>
-                    <Label htmlFor="doctor-select">Doctor</Label>
-                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                        <PopoverTrigger asChild>
-                            <Button
-                            variant="outline"
-                            role="combobox"
-                            aria-expanded={popoverOpen}
-                            className="w-full justify-between"
-                            >
-                            {selectedDoctor
-                                ? selectedDoctor.name
-                                : "Select a doctor..."}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <Command>
-                                <CommandInput placeholder="Search doctor..." />
-                                <CommandList>
-                                    <CommandEmpty>No doctor found.</CommandEmpty>
-                                    <CommandGroup>
-                                        {doctors.map((doc) => (
-                                        <CommandItem
-                                            key={doc.id}
-                                            value={doc.name}
-                                            onSelect={() => handleDoctorSelect(doc)}
-                                        >
-                                            <Check
-                                            className={cn(
-                                                "mr-2 h-4 w-4",
-                                                selectedDoctor?.id === doc.id ? "opacity-100" : "opacity-0"
-                                            )}
-                                            />
-                                            {doc.name}
-                                        </CommandItem>
-                                        ))}
-                                    </CommandGroup>
-                                </CommandList>
-                            </Command>
-                        </PopoverContent>
-                    </Popover>
+                    <Label htmlFor="doctor-name">Doctor Name</Label>
+                    <Input
+                        id="doctor-name"
+                        placeholder="e.g., Jane Smith"
+                        value={doctorName}
+                        onChange={(e) => setDoctorName(e.target.value)}
+                    />
                 </div>
             </div>
             <DialogFooter>
                 <DialogClose asChild>
                     <Button variant="outline">Cancel</Button>
                 </DialogClose>
-                <Button onClick={handleNext} disabled={!selectedDoctor}>
-                    Next: Edit Slides
+                <Button onClick={handleNext} disabled={!doctorName.trim()}>
+                    Next: Propose Slides
                 </Button>
             </DialogFooter>
           </>
-        ) : selectedDoctor ? (
+        ) : proposedDoctor ? (
             <EditSlidesForm
-                doctor={selectedDoctor}
+                doctor={proposedDoctor}
                 onSave={handleSlideSave}
                 isSaving={isSubmitting}
             />
@@ -224,22 +181,15 @@ export default function RepRequestsPage() {
   );
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
 
-  const doctorsQuery = useMemoFirebase(() => {
-    if (!firestore || !userProfile?.city) return null;
-    return query(collection(firestore, 'doctors'), where('city', '==', userProfile.city));
-  }, [firestore, userProfile?.city]);
-
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
     return query(collection(firestore, 'requests'), where('repId', '==', user.uid));
   }, [firestore, user?.uid]);
 
-  const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
   const { data: requests, isLoading: isLoadingRequests, forceRefetch } = useCollection<Request>(requestsQuery);
 
-  const isLoading = isAuthLoading || isProfileLoading || isLoadingDoctors || isLoadingRequests;
-  const doctorMap = useMemo(() => new Map(doctors?.map(d => [d.id, d.name])), [doctors]);
-
+  const isLoading = isAuthLoading || isProfileLoading || isLoadingRequests;
+  
   const sortedRequests = useMemo(() => {
     return requests?.sort((a,b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime()) || [];
   }, [requests]);
@@ -260,28 +210,28 @@ export default function RepRequestsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="font-headline text-3xl font-bold tracking-tight">
-          My Change Requests
+          My Proposals
         </h1>
-        {doctors && user && (
-          <RequestChangeDialog doctors={doctors} repId={user.uid} onSubmitted={forceRefetch} />
+        {userProfile?.city && user && (
+          <AddDoctorRequestDialog repId={user.uid} repCity={userProfile.city} onSubmitted={forceRefetch} />
         )}
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Request History</CardTitle>
-          <CardDescription>Track the status of all the slide change requests you have submitted.</CardDescription>
+          <CardTitle>Proposal History</CardTitle>
+          <CardDescription>Track the status of all the new doctor proposals you have submitted.</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="flex h-64 items-center justify-center">
               <Loader className="h-8 w-8 animate-spin text-primary" />
-              <p className="ml-4 text-muted-foreground">Loading requests...</p>
+              <p className="ml-4 text-muted-foreground">Loading proposals...</p>
             </div>
           ) : (
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Doctor</TableHead>
+                        <TableHead>Doctor Name</TableHead>
                         <TableHead>Proposed Slides</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Status</TableHead>
@@ -290,7 +240,7 @@ export default function RepRequestsPage() {
                 <TableBody>
                     {sortedRequests.length > 0 ? sortedRequests.map(req => (
                         <TableRow key={req.id}>
-                            <TableCell className="font-medium">{doctorMap.get(req.doctorId) || 'Unknown Doctor'}</TableCell>
+                            <TableCell className="font-medium">{req.doctorName || 'N/A'}</TableCell>
                             <TableCell className="text-muted-foreground max-w-md truncate">
                                <p className="truncate text-xs" title={req.selectedSlides.join(', ')}>
                                     {req.selectedSlides.join(', ')}
@@ -308,9 +258,9 @@ export default function RepRequestsPage() {
                             <TableCell colSpan={4} className="h-48 text-center text-muted-foreground">
                                 <div className="flex flex-col items-center justify-center">
                                     <FileQuestion className="h-12 w-12 text-muted-foreground/50" />
-                                    <h3 className="mt-4 text-lg font-semibold">No Requests Found</h3>
+                                    <h3 className="mt-4 text-lg font-semibold">No Proposals Found</h3>
                                     <p className="mt-1 text-sm">
-                                        Click "New Request" to ask for a change.
+                                        Click "Add Doctor & Propose PPT" to submit your first proposal.
                                     </p>
                                 </div>
                             </TableCell>

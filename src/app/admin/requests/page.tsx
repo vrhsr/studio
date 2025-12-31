@@ -20,7 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Loader, Check, X, FileQuestion, MessageSquareQuote } from 'lucide-react';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
-import { collection, doc, updateDoc, Timestamp, writeBatch } from 'firebase/firestore';
+import { collection, doc, updateDoc, Timestamp, writeBatch, addDoc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -31,7 +31,11 @@ import { generateAndUpsertPresentation } from '../doctors/actions';
 
 type Request = {
   repId: string;
-  doctorId: string;
+  // For slide change requests on existing doctors
+  doctorId?: string;
+  // For new doctor proposals
+  doctorName?: string;
+  doctorCity?: string;
   selectedSlides: number[];
   status: 'pending' | 'approved' | 'rejected';
   createdAt: Timestamp;
@@ -41,9 +45,10 @@ type Doctor = { name: string; city: string; selectedSlides: number[] };
 type User = { displayName: string };
 
 type EnrichedRequest = WithId<Request> & {
-  doctorName?: string;
-  doctorCity?: string;
+  doctorNameDisplay: string;
+  doctorCityDisplay: string;
   repName?: string;
+  requestType: 'New Doctor' | 'Slide Change';
 };
 
 export default function AdminRequestsPage() {
@@ -70,55 +75,100 @@ export default function AdminRequestsPage() {
   const enrichedRequests = useMemo((): EnrichedRequest[] => {
     if (!requests) return [];
     return requests
-      .map(req => ({
-        ...req,
-        doctorName: doctorMap.get(req.doctorId)?.name || 'Unknown Doctor',
-        doctorCity: doctorMap.get(req.doctorId)?.city || 'Unknown City',
-        repName: userMap.get(req.repId)?.displayName || 'Unknown Rep',
-      }))
+      .map(req => {
+        const isNewDoctorRequest = !!req.doctorName;
+        const doctor = req.doctorId ? doctorMap.get(req.doctorId) : null;
+        
+        return {
+            ...req,
+            doctorNameDisplay: req.doctorName || doctor?.name || 'Unknown Doctor',
+            doctorCityDisplay: req.doctorCity || doctor?.city || 'Unknown City',
+            repName: userMap.get(req.repId)?.displayName || 'Unknown Rep',
+            requestType: isNewDoctorRequest ? 'New Doctor' : 'Slide Change'
+        };
+      })
       .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
   }, [requests, userMap, doctorMap]);
   
   const handleApproveRequest = (request: EnrichedRequest) => {
-    if (!firestore || !adminUser || !request.doctorName) return;
+    if (!firestore || !adminUser || !request.doctorNameDisplay) return;
 
     setSubmittingId(request.id);
     startTransition(async () => {
       try {
-        const batch = writeBatch(firestore);
-        
-        // 1. Update the doctor's document with the new slides
-        const doctorRef = doc(firestore, 'doctors', request.doctorId);
-        batch.update(doctorRef, { selectedSlides: request.selectedSlides });
-        
-        // 2. Mark the request as 'approved'
         const requestRef = doc(firestore, 'requests', request.id);
-        batch.update(requestRef, { status: 'approved' });
 
-        // Commit the batch write
-        await batch.commit();
+        if (request.requestType === 'New Doctor') {
+            // Logic for approving a NEW doctor
+            if (!request.doctorName || !request.doctorCity) {
+                throw new Error("New doctor request is missing name or city.");
+            }
+            const doctorsCollection = collection(firestore, 'doctors');
 
-        // 3. Trigger the presentation generation as a separate step after commit
-        const result = await generateAndUpsertPresentation({
-          doctorId: request.doctorId,
-          doctorName: request.doctorName!,
-          city: request.doctorCity!,
-          selectedSlides: request.selectedSlides,
-          adminUid: adminUser.uid,
-        });
+            // 1. Create the new doctor doc
+            const newDoctorData = {
+                name: request.doctorName,
+                city: request.doctorCity,
+                selectedSlides: request.selectedSlides,
+            };
+            const newDoctorRef = await addDoc(doctorsCollection, newDoctorData);
 
-        if (result.error) {
-          throw new Error(`Presentation generation failed: ${result.error}`);
+            // 2. Mark the request as 'approved'
+            await updateDoc(requestRef, { status: 'approved' });
+
+            // 3. Trigger presentation generation
+            const result = await generateAndUpsertPresentation({
+                doctorId: newDoctorRef.id,
+                doctorName: request.doctorName,
+                city: request.doctorCity,
+                selectedSlides: request.selectedSlides,
+                adminUid: adminUser.uid,
+            });
+
+             if (result.error) {
+                throw new Error(`Doctor created, but presentation generation failed: ${result.error}`);
+            }
+
+            toast({
+                title: "New Doctor Approved",
+                description: `${request.doctorName} has been added and their presentation is ready.`
+            });
+
+        } else {
+            // Logic for approving a SLIDE CHANGE
+            const batch = writeBatch(firestore);
+            
+            // 1. Update the doctor's document with the new slides
+            const doctorRef = doc(firestore, 'doctors', request.doctorId!);
+            batch.update(doctorRef, { selectedSlides: request.selectedSlides });
+            
+            // 2. Mark the request as 'approved'
+            batch.update(requestRef, { status: 'approved' });
+
+            // Commit the batch write
+            await batch.commit();
+
+            // 3. Trigger the presentation generation as a separate step after commit
+            const result = await generateAndUpsertPresentation({
+            doctorId: request.doctorId!,
+            doctorName: request.doctorNameDisplay,
+            city: request.doctorCityDisplay,
+            selectedSlides: request.selectedSlides,
+            adminUid: adminUser.uid,
+            });
+
+            if (result.error) {
+            throw new Error(`Presentation generation failed: ${result.error}`);
+            }
+
+            toast({
+            title: "Request Approved & PPT Regenerated",
+            description: `The slide changes for ${request.doctorNameDisplay} have been applied.`,
+            });
         }
-
-        toast({
-          title: "Request Approved & PPT Regenerated",
-          description: `The slide changes for ${request.doctorName} have been applied.`,
-        });
         
         refetchRequests(); // Refresh requests list
-        refetchDoctors(); // Refresh doctors list (to update slides in UI if needed)
-        // No need to refetch presentations, generateAndUpsertPresentation handles it
+        refetchDoctors(); // Refresh doctors list 
 
       } catch(err: any) {
         console.error("Error approving request:", err);
@@ -181,9 +231,9 @@ export default function AdminRequestsPage() {
       </div>
       <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle>Review Slide Change Requests</CardTitle>
+          <CardTitle>Review Requests</CardTitle>
           <CardDescription>
-            Approve or reject requests from representatives. Approving a request will automatically update the doctor's slides and regenerate their presentation.
+            Approve or reject requests from representatives. Approving a request will automatically update slides and regenerate the presentation.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -196,7 +246,9 @@ export default function AdminRequestsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Request Type</TableHead>
                   <TableHead>Doctor</TableHead>
+                  <TableHead>City</TableHead>
                   <TableHead>Requested By</TableHead>
                   <TableHead>Proposed Slides</TableHead>
                   <TableHead>Date</TableHead>
@@ -208,9 +260,15 @@ export default function AdminRequestsPage() {
                 {enrichedRequests.length > 0 ? (
                   enrichedRequests.map(req => (
                     <TableRow key={req.id}>
-                      <TableCell className="font-medium">{req.doctorName}</TableCell>
+                       <TableCell className="font-medium">
+                            <Badge variant={req.requestType === 'New Doctor' ? 'secondary' : 'outline'}>
+                                {req.requestType}
+                            </Badge>
+                       </TableCell>
+                      <TableCell className="font-medium">{req.doctorNameDisplay}</TableCell>
+                       <TableCell className="text-muted-foreground">{req.doctorCityDisplay}</TableCell>
                       <TableCell className="text-muted-foreground">{req.repName}</TableCell>
-                      <TableCell className="max-w-sm text-muted-foreground">
+                      <TableCell className="max-w-xs text-muted-foreground">
                         <p className="truncate text-xs" title={req.selectedSlides.join(', ')}>
                             {req.selectedSlides.join(', ')}
                         </p>
@@ -250,7 +308,7 @@ export default function AdminRequestsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-48 text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="h-48 text-center text-muted-foreground">
                       <div className="flex flex-col items-center justify-center">
                         <FileQuestion className="h-12 w-12 text-muted-foreground/50" />
                         <h3 className="mt-4 text-lg font-semibold">No Requests Found</h3>

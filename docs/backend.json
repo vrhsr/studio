@@ -144,7 +144,15 @@
         },
         "doctorId": {
           "type": "string",
-          "description": "The ID of the doctor for whom the update is requested."
+          "description": "The ID of an existing doctor for whom the update is requested."
+        },
+        "doctorName": {
+          "type": "string",
+          "description": "The name of a proposed new doctor."
+        },
+        "doctorCity": {
+          "type": "string",
+          "description": "The city of a proposed new doctor."
         },
         "selectedSlides": {
           "type": "array",
@@ -164,7 +172,7 @@
           "description": "Timestamp when the request was created."
         }
       },
-      "required": ["repId", "doctorId", "selectedSlides", "status", "createdAt"]
+      "required": ["repId", "selectedSlides", "status", "createdAt"]
     }
   },
   "auth": {
