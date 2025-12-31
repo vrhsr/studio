@@ -89,7 +89,7 @@ function PDFViewer() {
         return;
     }
     
-    // Construct the actual source URL by wrapping the param in our proxy route
+    // The viewer uses the proxy route to fetch the PDF.
     const actualPdfSrc = `/api/view-pdf?url=${encodeURIComponent(pdfUrlFromParams)}`;
 
     const loadingTask = getDocument({ url: actualPdfSrc, withCredentials: false });
@@ -101,8 +101,9 @@ function PDFViewer() {
         setIsLoading(false);
       },
       (reason) => {
-        console.error("PDF load error:", reason);
-        setError("Failed to load the PDF file. It might be corrupted or inaccessible.");
+        // Log the detailed error to the console for visibility
+        console.error("Brutal PDF load error:", reason);
+        setError("Failed to load the PDF file. Check the console for details. It might be corrupted or inaccessible.");
         setIsLoading(false);
       }
     );
