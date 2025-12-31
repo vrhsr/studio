@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
@@ -6,14 +7,10 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader, Expand, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
 
-// PDF.js
-import * as pdfjsLib from 'pdfjs-dist/build/pdf';
-import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
+// PDF.js - Use webpack entry point for compatibility
+import * as pdfjsLib from "pdfjs-dist/webpack";
 
-// getDocument function
-const { getDocument } = pdfjsLib;
-
-// Worker setup
+// Worker setup - Force version to prevent caching issues
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js?v=4.5.136';
 
 
@@ -39,7 +36,7 @@ function PDFViewer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -92,17 +89,17 @@ function PDFViewer() {
     // The viewer now receives the raw Supabase URL and calls the proxy route itself.
     const actualPdfSrc = `/api/view-pdf?url=${encodeURIComponent(pdfUrlFromParams)}`;
 
-    const loadingTask = getDocument({ url: actualPdfSrc, withCredentials: false });
+    const loadingTask = pdfjsLib.getDocument({ url: actualPdfSrc, withCredentials: false });
     
     loadingTask.promise.then(
-      (doc: PDFDocumentProxy) => {
+      (doc: pdfjsLib.PDFDocumentProxy) => {
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
         setIsLoading(false);
       },
       (reason) => {
         // Log the detailed error to the console for visibility
-        console.error("Brutal PDF load error:", reason);
+        console.error("PDF load error:", reason);
         setError("Failed to load the PDF file. Check the console for details. It might be corrupted or inaccessible.");
         setIsLoading(false);
       }
@@ -148,7 +145,7 @@ function PDFViewer() {
         document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
 
-  }, [totalPages, currentPage]);
+  }, [totalPages, currentPage, goToNextPage, goToPrevPage, exitPresentation]);
 
 
   if (isLoading) {
@@ -198,7 +195,12 @@ function PDFViewer() {
                 </Button>
              </div>
            ) : (
-             <p className="text-sm text-muted-foreground">Press F11 or the button to enter presentation mode.</p>
+             <div className="flex items-center gap-4">
+                <Button variant="secondary" onClick={startPresentation}>
+                    <Expand className="mr-2 h-4 w-4"/>
+                    Start Presentation
+                </Button>
+             </div>
            )}
         </div>
     </div>
