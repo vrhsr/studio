@@ -86,5 +86,17 @@ service cloud.firestore {
       // Admins can list all requests. Reps can list their own requests.
       allow list: if isAdmin() || isRep();
     }
+    
+    // Rules for the 'activity' collection
+    match /activity/{activityId} {
+        // Only admins can create activity logs.
+        allow create: if isAdmin();
+        // Only admins can read the activity logs.
+        allow read: if isAdmin();
+        // Nobody can update or delete activity logs.
+        allow update, delete: if false;
+    }
   }
 }
+
+    

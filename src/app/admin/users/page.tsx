@@ -52,7 +52,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader, Users, ShieldQuestion, MoreHorizontal, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection } from 'firebase/firestore';
+import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { AddRepDialog } from '../reps/AddRepDialog';
 import { Button } from '@/components/ui/button';
@@ -234,10 +234,20 @@ export default function UsersPage() {
   }
 
   const handleDeleteUser = async () => {
-    if (!userToDelete) return;
+    if (!userToDelete || !firestore || !currentUser) return;
     startTransition(async () => {
         try {
             await deleteUser(userToDelete.uid);
+
+            // Log activity
+            const activityCollection = collection(firestore, 'activity');
+            await addDoc(activityCollection, {
+              userId: currentUser.uid,
+              action: 'Deleted User',
+              subject: userToDelete.displayName || userToDelete.email,
+              createdAt: serverTimestamp(),
+            });
+
             toast({
                 title: 'User Deleted',
                 description: `${userToDelete.displayName || userToDelete.email} has been permanently deleted.`,
@@ -495,3 +505,5 @@ export default function UsersPage() {
     </div>
   );
 }
+
+    

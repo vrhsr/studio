@@ -158,6 +158,31 @@
         }
       },
       "required": ["repId", "doctorId", "change", "status", "createdAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "type": "object",
+      "description": "Represents a single log entry for an important action taken in the system.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who performed the action."
+        },
+        "action": {
+          "type": "string",
+          "description": "A description of the action performed (e.g., 'Created City', 'Deleted User')."
+        },
+        "subject": {
+          "type": "string",
+          "description": "The primary subject of the action (e.g., the city name or the deleted user's name)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the activity occurred."
+        }
+      },
+      "required": ["userId", "action", "subject", "createdAt"]
     }
   },
   "auth": {
@@ -191,6 +216,12 @@
     "/requests/{requestId}": {
       "schema": { "$ref": "#/entities/Request" },
       "description": "Stores change requests submitted by representatives."
+    },
+    "/activity/{activityId}": {
+        "schema": { "$ref": "#/entities/Activity" },
+        "description": "Stores a log of important administrative actions."
     }
   }
 }
+
+    

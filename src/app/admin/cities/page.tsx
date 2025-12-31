@@ -21,8 +21,9 @@ import {
   deleteDoc,
   doc,
   CollectionReference,
+  serverTimestamp,
 } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import {
   Dialog,
   DialogContent,
@@ -57,32 +58,30 @@ type Rep = { id:string; city: string; role: string };
 
 function AddCityDialog({
   citiesCollection,
+  onCityAdded,
 }: {
   citiesCollection: CollectionReference | null;
+  onCityAdded: () => void;
 }) {
   const [cityName, setCityName] = React.useState('');
   const [isOpen, setIsOpen] = React.useState(false);
   const { toast } = useToast();
+  const firestore = useFirestore();
+  const { user } = useUser();
 
   const handleAddCity = async () => {
-    if (!cityName.trim() || !citiesCollection) return;
+    if (!cityName.trim() || !citiesCollection || !firestore || !user) return;
     const finalCityName = cityName.trim().toUpperCase();
     try {
-      addDoc(citiesCollection, { name: finalCityName }).catch(error => {
-        console.error('Error adding city: ', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error Adding City',
-          description: 'Could not add the city. Check console for details.',
-        });
-        if (error.message?.includes('permission-denied') || error.message?.includes('insufficient permissions')) {
-          const contextualError = new FirestorePermissionError({
-            operation: 'create',
-            path: citiesCollection.path,
-            requestResourceData: { name: finalCityName },
-          });
-          errorEmitter.emit('permission-error', contextualError);
-        }
+      const cityDocRef = await addDoc(citiesCollection, { name: finalCityName });
+
+      // Log activity
+      const activityCollection = collection(firestore, 'activity');
+      addDoc(activityCollection, {
+        userId: user.uid,
+        action: 'Created City',
+        subject: finalCityName,
+        createdAt: serverTimestamp(),
       });
 
       toast({
@@ -91,8 +90,22 @@ function AddCityDialog({
       });
       setCityName('');
       setIsOpen(false);
-    } catch (error) {
-       console.error('Unexpected error in handleAddCity: ', error);
+      onCityAdded(); // Trigger refetch
+    } catch (error: any) {
+       console.error('Error adding city: ', error);
+       toast({
+         variant: 'destructive',
+         title: 'Error Adding City',
+         description: 'Could not add the city. Check console for details.',
+       });
+       if (error.message?.includes('permission-denied') || error.message?.includes('insufficient permissions')) {
+         const contextualError = new FirestorePermissionError({
+           operation: 'create',
+           path: citiesCollection.path,
+           requestResourceData: { name: finalCityName },
+         });
+         errorEmitter.emit('permission-error', contextualError);
+       }
     }
   };
 
@@ -236,7 +249,7 @@ export default function CitiesPage() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Manage Cities
         </h1>
-        <AddCityDialog citiesCollection={citiesCollection} />
+        <AddCityDialog citiesCollection={citiesCollection} onCityAdded={forceRefetch} />
       </div>
 
       {cityData.length === 0 ? (
