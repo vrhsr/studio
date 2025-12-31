@@ -85,6 +85,7 @@ function PresentationsComponent() {
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
 
   const isLoading = isLoadingPresentations || isLoadingDoctors;
+  const isAnyFilterActive = !!searchTerm || !!cityFilter || !!statusFilter;
 
   const doctorsMap = useMemo(() => {
     if (!doctors) return new Map<string, Omit<Doctor, 'id'>>();
@@ -236,14 +237,31 @@ function PresentationsComponent() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">
           Manage Presentations
         </h1>
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by doctor name..."
-            className="pl-9"
-            value={searchTerm}
-            onChange={(e) => handleFilterChange('q', e.target.value)}
-          />
+        <div className="flex items-center gap-2">
+            <div className="relative w-full max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+                placeholder="Search by doctor name..."
+                className="pl-9"
+                value={searchTerm}
+                onChange={(e) => handleFilterChange('q', e.target.value)}
+            />
+            {searchTerm && (
+                <Button
+                variant="ghost"
+                size="icon"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                onClick={() => handleFilterChange('q', null)}
+                >
+                <X className="h-4 w-4 text-muted-foreground" />
+                </Button>
+            )}
+            </div>
+            {isAnyFilterActive && (
+                 <Button variant="ghost" onClick={() => router.push(pathname)}>
+                    Clear Filters
+                </Button>
+            )}
         </div>
       </div>
       <Card className="shadow-sm">
@@ -270,16 +288,16 @@ function PresentationsComponent() {
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="-ml-4">
-                                City
-                                <ChevronsUpDown className="ml-2 h-4 w-4" />
+                                City {cityFilter && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{cityFilter}</span>}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
                             <DropdownMenuLabel>Filter by City</DropdownMenuLabel>
                             <DropdownMenuSeparator />
-                             <DropdownMenuItem onSelect={() => handleFilterChange('city', null)}>
+                             <DropdownMenuCheckboxItem checked={!cityFilter} onSelect={() => handleFilterChange('city', null)}>
                                 All Cities
-                            </DropdownMenuItem>
+                            </DropdownMenuCheckboxItem>
                             {availableCities.map(city => (
                                 <DropdownMenuCheckboxItem
                                     key={city}
@@ -296,17 +314,17 @@ function PresentationsComponent() {
                 <TableHead>
                      <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="-ml-4">
-                                Status
-                                <ChevronsUpDown className="ml-2 h-4 w-4" />
+                             <Button variant="ghost" className="-ml-4">
+                                Status {statusFilter && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs capitalize text-secondary-foreground">{statusFilter}</span>}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
                             <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => handleFilterChange('status', null)}>
+                            <DropdownMenuCheckboxItem checked={!statusFilter} onSelect={() => handleFilterChange('status', null)}>
                                 All Statuses
-                            </DropdownMenuItem>
+                            </DropdownMenuCheckboxItem>
                             {availableStatuses.map(status => (
                                 <DropdownMenuCheckboxItem
                                     key={status}
@@ -410,13 +428,13 @@ function PresentationsComponent() {
                         <FileQuestion className="h-12 w-12 text-muted-foreground/50"/>
                         <h3 className="mt-4 text-lg font-semibold">No Presentations Found</h3>
                         <p className="mt-1 text-sm">
-                            {searchTerm || cityFilter || statusFilter
+                            {isAnyFilterActive
                                 ? `No presentations match your current filters.`
                                 : "Assign slides to a doctor to create a presentation."
                             }
                         </p>
-                         {(searchTerm || cityFilter || statusFilter) && (
-                            <Button variant="link" onClick={() => router.push(pathname)}>Clear Filters</Button>
+                         {(isAnyFilterActive) && (
+                            <Button variant="link" onClick={() => router.push(pathname)}>Clear All Filters</Button>
                         )}
                     </div>
                   </TableCell>
@@ -439,3 +457,5 @@ export default function PresentationsPage() {
         </Suspense>
     )
 }
+
+    
