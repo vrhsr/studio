@@ -175,7 +175,7 @@ export default function RepLoginPage() {
 
           <div className="my-4 flex items-center">
             <Separator />
-            <span className="mx-4 text-xs text-muted-foreground">OR</span>
+            <span className="mx-4 shrink-0 text-xs text-muted-foreground">OR</span>
             <Separator />
           </div>
 
