@@ -19,11 +19,11 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye, ChevronsUpDown, X, ShieldQuestion } from 'lucide-react';
+import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye, ChevronsUpDown, X, ShieldQuestion, Edit } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, doc, updateDoc, Timestamp, getDocs } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
@@ -31,6 +31,8 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { generateAndUpsertPresentation } from '../doctors/actions';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { EditSlidesForm } from '../doctors/AddDoctorDialog';
 
 
 type Presentation = { 
@@ -67,6 +69,7 @@ function PresentationsComponent() {
   
   const [isTransitioning, startTransition] = useTransition();
   const [generatingId, setGeneratingId] = useState<string | null>(null);
+  const [editingPresentation, setEditingPresentation] = useState<EnrichedPresentation | null>(null);
 
   const firestore = useFirestore();
   const { user: adminUser, role: adminRole, isUserLoading } = useUser();
@@ -84,7 +87,7 @@ function PresentationsComponent() {
   );
 
   const { data: presentations, isLoading: isLoadingPresentations, error: presentationsError, forceRefetch } = useCollection<Presentation>(presentationsQuery);
-  const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
+  const { data: doctors, isLoading: isLoadingDoctors, forceRefetch: refetchDoctors } = useCollection<Doctor>(doctorsQuery);
 
   const isLoading = isUserLoading || isLoadingPresentations || isLoadingDoctors;
   const isAnyFilterActive = !!searchTerm || !!cityFilter || !!statusFilter;
@@ -244,6 +247,47 @@ function PresentationsComponent() {
       toast({ title: 'Error', description: 'Could not mark for regeneration.', variant: 'destructive' });
     }
   }
+
+  const handleEditSlidesSave = async (slides: number[]) => {
+    if (!editingPresentation || !firestore || !adminUser) return;
+    
+    const originalPresentationId = editingPresentation.id;
+    setGeneratingId(originalPresentationId);
+    setEditingPresentation(null); // Close dialog immediately
+
+    startTransition(async () => {
+        try {
+            // 1. Update the doctor document
+            const doctorRef = doc(firestore, 'doctors', editingPresentation.doctorId);
+            await updateDoc(doctorRef, { selectedSlides: slides });
+            refetchDoctors(); // re-fetch doctors to update the map
+
+            // 2. Mark presentation as dirty (not strictly needed as we regenerate right away, but good practice)
+            const presentationRef = doc(firestore, 'presentations', originalPresentationId);
+            await updateDoc(presentationRef, { dirty: true, updatedAt: Timestamp.now(), updatedBy: adminUser.uid });
+            forceRefetch(); // re-fetch presentations to show pending state
+
+            toast({
+                title: "Slides Updated",
+                description: `Slides for ${editingPresentation.doctorName} have been updated. Regenerating presentation...`,
+            });
+            
+            // 3. Trigger regeneration
+            await handleGenerate({ ...editingPresentation, doctorSlides: slides });
+
+        } catch (err: any) {
+            console.error("Error updating slides:", err);
+            toast({
+                variant: "destructive",
+                title: "Failed to Update Slides",
+                description: "Could not save slide changes. Please check the console for details."
+            });
+        } finally {
+            setGeneratingId(null);
+        }
+    });
+  }
+
   
   if (isUserLoading) {
       return (
@@ -380,7 +424,7 @@ function PresentationsComponent() {
             <TableBody>
               {enrichedPresentations.length > 0 ? (
                 enrichedPresentations.map((presentation) => (
-                  <TableRow key={presentation.id} className={generatingId === presentation.id ? 'opacity-50' : ''}>
+                  <TableRow key={presentation.id} className={(isTransitioning || !!generatingId) ? 'opacity-50' : ''}>
                     <TableCell className="font-medium">
                       {presentation.doctorName}
                     </TableCell>
@@ -401,7 +445,7 @@ function PresentationsComponent() {
                             variant="secondary" 
                             size="sm" 
                             onClick={() => handleGenerate(presentation)}
-                            disabled={isTransitioning}
+                            disabled={isTransitioning || !!generatingId}
                         >
                           {generatingId === presentation.id ? (
                             <Loader className="mr-2 h-4 w-4 animate-spin" />
@@ -416,7 +460,7 @@ function PresentationsComponent() {
                                 variant="outline" 
                                 size="sm" 
                                 onClick={() => window.open(presentation.pdfUrl, '_blank')}
-                                disabled={!presentation.pdfUrl || isTransitioning}
+                                disabled={!presentation.pdfUrl || isTransitioning || !!generatingId}
                             >
                                 <Eye className="mr-2 h-4 w-4" />
                                 View
@@ -424,19 +468,17 @@ function PresentationsComponent() {
                             <Button 
                                 variant="default" 
                                 size="sm" 
-                                asChild={!!presentation.pdfUrl}
-                                disabled={!presentation.pdfUrl || isTransitioning}
+                                onClick={() => setEditingPresentation(presentation)}
+                                disabled={!presentation.pdfUrl || isTransitioning || !!generatingId}
                             >
-                                <a href={presentation.pdfUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Download
-                                </a>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit Slides
                             </Button>
                         </>
                        )}
                        <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0" disabled={isTransitioning}>
+                            <Button variant="ghost" className="h-8 w-8 p-0" disabled={isTransitioning || !!generatingId}>
                               <span className="sr-only">Open menu</span>
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
@@ -445,9 +487,15 @@ function PresentationsComponent() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem 
                                 onClick={() => handleRegenerate(presentation)}
-                                disabled={presentation.dirty || isTransitioning}
+                                disabled={presentation.dirty || isTransitioning || !!generatingId}
                             >
                               <RefreshCcw className="mr-2 h-4 w-4" /> Mark for Regeneration
+                            </DropdownMenuItem>
+                             <DropdownMenuItem 
+                                onClick={() => window.open(presentation.pdfUrl, '_blank')}
+                                disabled={!presentation.pdfUrl}
+                            >
+                                <Download className="mr-2 h-4 w-4" /> Download PDF
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -481,6 +529,25 @@ function PresentationsComponent() {
           )}
         </CardContent>
       </Card>
+      
+      {/* Edit Slides Dialog */}
+      <Dialog open={!!editingPresentation} onOpenChange={(open) => !open && setEditingPresentation(null)}>
+        <DialogContent className="max-w-2xl">
+          {editingPresentation && (
+             <EditSlidesForm 
+                doctor={{
+                    id: editingPresentation.doctorId,
+                    name: editingPresentation.doctorName,
+                    city: editingPresentation.city,
+                    selectedSlides: editingPresentation.doctorSlides || [],
+                }}
+                onSave={handleEditSlidesSave} 
+                isSaving={isTransitioning || !!generatingId}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
@@ -494,3 +561,5 @@ export default function PresentationsPage() {
     )
 }
  
+
+    
