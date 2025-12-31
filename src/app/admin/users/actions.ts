@@ -1,3 +1,4 @@
+
 'use server';
 
 import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
@@ -165,6 +166,7 @@ export const listAllUsers = async (): Promise<any[]> => {
           // Custom claims are the source of truth for role/city if available
           role: userRecord.customClaims?.role || firestoreData?.role, 
           city: userRecord.customClaims?.city || firestoreData?.city,
+          creationTime: userRecord.metadata.creationTime,
         });
     });
 

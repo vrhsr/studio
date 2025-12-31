@@ -36,10 +36,17 @@ import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { collection, query, where, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { sub, startOfDay, formatDistanceToNow } from 'date-fns';
+import { listAllUsers } from '../users/actions';
+import useSWR from 'swr';
+
 
 type City = { id: string; name: string };
 type Doctor = { id: string; name: string; city: string };
-type User = WithId<{ role: 'admin' | 'rep', name: string }>;
+type User = WithId<{ 
+    role: 'admin' | 'rep', 
+    name: string,
+    creationTime?: string; // This will come from the server action now
+}>;
 type Request = {
   id: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -57,8 +64,12 @@ type Presentation = {
   dirty: boolean;
 };
 
+
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
+
+  // Using SWR to fetch users from the server action
+  const { data: allUsers, error: usersError, isLoading: isLoadingUsersSWR } = useSWR('allUsers', listAllUsers);
 
   const usersCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'users') : null),
@@ -81,8 +92,7 @@ export default function AdminDashboardPage() {
     [firestore]
   );
 
-  const { data: users, isLoading: isLoadingUsers } =
-    useCollection<User>(usersCollection);
+  // useCollection is still useful for realtime updates on other collections
   const { data: doctors, isLoading: isLoadingDoctors } =
     useCollection<Doctor>(doctorsCollection);
   const { data: presentations, isLoading: isLoadingPresentations } =
@@ -93,17 +103,17 @@ export default function AdminDashboardPage() {
     useCollection<Request>(requestsCollection);
 
   const isLoading =
-    isLoadingUsers ||
+    isLoadingUsersSWR ||
     isLoadingDoctors ||
     isLoadingPresentations ||
     isLoadingCities ||
     isLoadingRequests;
     
-  const userMap = useMemo(() => new Map(users?.map(u => [u.id, u.name])), [users]);
+  const userMap = useMemo(() => new Map(allUsers?.map(u => [u.uid, u.displayName])), [allUsers]);
   const doctorMap = useMemo(() => new Map(doctors?.map(d => [d.id, d.name])), [doctors]);
 
   const recentActivity = useMemo(() => {
-    if (!presentations && !requests) return [];
+    if (!presentations && !requests && !allUsers) return [];
 
     const presentationActivities = (presentations || []).map(p => ({
         type: 'presentation',
@@ -122,12 +132,21 @@ export default function AdminDashboardPage() {
         time: r.createdAt?.toDate() || new Date(),
         isError: false,
     }));
+    
+    const userActivities = (allUsers || []).map(u => ({
+        type: 'user',
+        action: `Created New User`,
+        subject: `${u.displayName} (${u.role})`,
+        by: 'System', // User creation is done by an admin, but this simplifies things
+        time: new Date(u.creationTime),
+        isError: false,
+    }));
 
-    return [...presentationActivities, ...requestActivities]
+    return [...presentationActivities, ...requestActivities, ...userActivities]
         .sort((a,b) => b.time.getTime() - a.time.getTime())
         .slice(0, 5); // Get the top 5 most recent activities
 
-  }, [presentations, requests, userMap, doctorMap]);
+  }, [presentations, requests, allUsers, userMap, doctorMap]);
 
 
   const stats = useMemo(() => {
@@ -142,7 +161,7 @@ export default function AdminDashboardPage() {
     return [
       {
         title: 'Total Reps',
-        value: users?.filter((u) => u.role === 'rep').length || 0,
+        value: allUsers?.filter((u) => u.role === 'rep').length || 0,
         icon: Users,
       },
       {
@@ -176,7 +195,7 @@ export default function AdminDashboardPage() {
         variant: 'destructive',
       },
     ];
-  }, [users, doctors, presentations, cities, requests]);
+  }, [allUsers, doctors, presentations, cities, requests]);
 
   const doctorStatusByCity = useMemo(() => {
     if (!cities || !presentations) return [];
