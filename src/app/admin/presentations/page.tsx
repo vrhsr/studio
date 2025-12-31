@@ -92,12 +92,25 @@ function PresentationsComponent() {
     return new Map(doctors.map(doc => [doc.id, { name: doc.name, city: doc.city, selectedSlides: doc.selectedSlides }]));
   }, [doctors]);
   
-  const availableCities = useMemo(() => {
-    if (!presentations) return [];
-    return [...new Set(presentations.map(p => p.city))].sort();
+  const { availableCities, availableStatuses } = useMemo(() => {
+    if (!presentations) return { availableCities: [], availableStatuses: [] };
+    
+    const citySet = new Set<string>();
+    const statusSet = new Set<EnrichedPresentation['status']>();
+
+    presentations.forEach(p => {
+        citySet.add(p.city);
+        if (p.error) statusSet.add('failed');
+        else if (p.dirty) statusSet.add('pending');
+        else if (p.pdfUrl) statusSet.add('ready');
+    });
+
+    return { 
+        availableCities: [...citySet].sort(),
+        availableStatuses: [...statusSet].sort(),
+    };
   }, [presentations]);
 
-  const availableStatuses = ['ready', 'pending', 'failed'];
 
   const handleFilterChange = (key: 'q' | 'city' | 'status', value: string | null) => {
     const current = new URLSearchParams(Array.from(searchParams.entries()));
@@ -457,5 +470,6 @@ export default function PresentationsPage() {
         </Suspense>
     )
 }
+
 
     
