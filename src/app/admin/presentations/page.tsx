@@ -465,14 +465,11 @@ function PresentationsComponent() {
                                 <Eye className="mr-2 h-4 w-4" />
                                 View
                             </Button>
-                            <Button 
-                                variant="default" 
-                                size="sm" 
-                                onClick={() => setEditingPresentation(presentation)}
-                                disabled={!presentation.pdfUrl || isTransitioning || !!generatingId}
-                            >
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit Slides
+                            <Button asChild variant="default" size="sm" disabled={!presentation.pdfUrl}>
+                                <a href={presentation.pdfUrl} download={`${presentation.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
+                                <Download className="mr-2 h-4 w-4" />
+                                Download
+                                </a>
                             </Button>
                         </>
                        )}
@@ -485,17 +482,17 @@ function PresentationsComponent() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem
+                                onClick={() => setEditingPresentation(presentation)}
+                                disabled={isTransitioning || !!generatingId}
+                            >
+                                <Edit className="mr-2 h-4 w-4" /> Edit Slides
+                            </DropdownMenuItem>
                             <DropdownMenuItem 
                                 onClick={() => handleRegenerate(presentation)}
                                 disabled={presentation.dirty || isTransitioning || !!generatingId}
                             >
                               <RefreshCcw className="mr-2 h-4 w-4" /> Mark for Regeneration
-                            </DropdownMenuItem>
-                             <DropdownMenuItem 
-                                onClick={() => window.open(presentation.pdfUrl, '_blank')}
-                                disabled={!presentation.pdfUrl}
-                            >
-                                <Download className="mr-2 h-4 w-4" /> Download PDF
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -561,5 +558,3 @@ export default function PresentationsPage() {
     )
 }
  
-
-    
