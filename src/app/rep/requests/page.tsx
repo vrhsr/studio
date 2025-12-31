@@ -25,41 +25,49 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from '@/components/ui/table';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { EditSlidesForm } from '@/app/admin/doctors/AddDoctorDialog';
 
-type Doctor = { id: string; name: string; city: string };
+type Doctor = { id: string; name: string; city: string; selectedSlides: number[] };
 type UserProfile = { city: string };
-type Request = { doctorId: string; status: 'pending' | 'approved' | 'rejected'; createdAt: Timestamp; change: string };
+type Request = { doctorId: string; status: 'pending' | 'approved' | 'rejected'; createdAt: Timestamp; selectedSlides: number[] };
 
 function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[], repId: string, onSubmitted: () => void }) {
-  const [doctorId, setDoctorId] = useState('');
-  const [changeRequest, setChangeRequest] = useState('');
+  const [step, setStep] = useState<'select' | 'slides'>('select');
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const handleSubmit = async () => {
-    if (!firestore || !doctorId || !changeRequest.trim()) return;
+  const handleDoctorSelect = (doctorId: string) => {
+    const doctor = doctors.find(d => d.id === doctorId);
+    if (doctor) {
+      setSelectedDoctor(doctor);
+      setStep('slides');
+    }
+  };
+
+  const handleSlideSave = async (slides: number[]) => {
+    if (!firestore || !selectedDoctor) return;
     
     setIsSubmitting(true);
     const requestsCollection = collection(firestore, 'requests');
     const newRequest = {
-        repId: repId,
-        doctorId: doctorId,
-        change: changeRequest.trim(),
+        repId,
+        doctorId: selectedDoctor.id,
+        selectedSlides: slides,
         status: 'pending' as const,
         createdAt: Timestamp.now()
     };
 
     try {
-        addDoc(requestsCollection, newRequest).catch(err => {
+        await addDoc(requestsCollection, newRequest).catch(err => {
             const contextualError = new FirestorePermissionError({
                 operation: 'create',
                 path: requestsCollection.path,
@@ -71,12 +79,10 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
 
         toast({
             title: "Request Submitted",
-            description: "Your change request has been sent to the admin for review.",
+            description: "Your slide change request has been sent for admin review.",
         });
         onSubmitted();
-        setIsOpen(false);
-        setDoctorId('');
-        setChangeRequest('');
+        handleClose();
 
     } catch (err) {
         console.error("Error submitting request:", err);
@@ -90,6 +96,15 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
     }
   }
 
+  const handleClose = () => {
+    setIsOpen(false);
+    setTimeout(() => {
+        setStep('select');
+        setSelectedDoctor(null);
+        setIsSubmitting(false);
+    }, 200);
+  }
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
@@ -97,49 +112,45 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
           <PlusCircle className="mr-2 h-4 w-4" /> New Request
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Request a Slide Change</DialogTitle>
-          <DialogDescription>
-            Select a doctor and describe the changes you would like to be made to their presentation. This will be sent to an admin for approval.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-            <div>
-                <Label htmlFor="doctor-select">Doctor</Label>
-                <Select value={doctorId} onValueChange={setDoctorId}>
-                    <SelectTrigger id="doctor-select">
-                        <SelectValue placeholder="Select a doctor..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {doctors.map(doc => (
-                            <SelectItem key={doc.id} value={doc.id}>
-                                {doc.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+      <DialogContent className="max-w-2xl">
+        {step === 'select' ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Request a Slide Change</DialogTitle>
+              <DialogDescription>
+                Select a doctor to propose changes for their presentation.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                <div>
+                    <Label htmlFor="doctor-select">Doctor</Label>
+                    <Select onValueChange={handleDoctorSelect}>
+                        <SelectTrigger id="doctor-select">
+                            <SelectValue placeholder="Select a doctor..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {doctors.map(doc => (
+                                <SelectItem key={doc.id} value={doc.id}>
+                                    {doc.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
-            <div>
-                <Label htmlFor="change-description">Requested Change</Label>
-                <Textarea 
-                    id="change-description"
-                    placeholder="e.g., 'Please add slide #15 and remove slide #22 for Dr. Smith.'"
-                    value={changeRequest}
-                    onChange={(e) => setChangeRequest(e.target.value)}
-                    rows={4}
-                />
-            </div>
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button onClick={handleSubmit} disabled={isSubmitting || !doctorId || !changeRequest.trim()}>
-            {isSubmitting && <Loader className="mr-2 h-4 w-4 animate-spin" />}
-            Submit Request
-          </Button>
-        </DialogFooter>
+            <DialogFooter>
+                <DialogClose asChild>
+                    <Button variant="outline">Cancel</Button>
+                </DialogClose>
+            </DialogFooter>
+          </>
+        ) : selectedDoctor ? (
+            <EditSlidesForm
+                doctor={selectedDoctor}
+                onSave={handleSlideSave}
+                isSaving={isSubmitting}
+            />
+        ): null}
       </DialogContent>
     </Dialog>
   );
@@ -213,7 +224,7 @@ export default function RepRequestsPage() {
                 <TableHeader>
                     <TableRow>
                         <TableHead>Doctor</TableHead>
-                        <TableHead>Request</TableHead>
+                        <TableHead>Proposed Slides</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Status</TableHead>
                     </TableRow>
@@ -222,7 +233,11 @@ export default function RepRequestsPage() {
                     {sortedRequests.length > 0 ? sortedRequests.map(req => (
                         <TableRow key={req.id}>
                             <TableCell className="font-medium">{doctorMap.get(req.doctorId) || 'Unknown Doctor'}</TableCell>
-                            <TableCell className="text-muted-foreground max-w-md truncate">{req.change}</TableCell>
+                            <TableCell className="text-muted-foreground max-w-md truncate">
+                               <p className="truncate text-xs" title={req.selectedSlides.join(', ')}>
+                                    {req.selectedSlides.join(', ')}
+                                </p>
+                            </TableCell>
                             <TableCell>
                                 <span title={format(req.createdAt.toDate(), 'PPP p')}>
                                     {formatDistanceToNow(req.createdAt.toDate(), { addSuffix: true })}

@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import {
   Card,
   CardContent,
@@ -20,34 +20,38 @@ import {
 import { Button } from '@/components/ui/button';
 import { Loader, Check, X, FileQuestion, MessageSquareQuote } from 'lucide-react';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
-import { collection, doc, updateDoc, Timestamp } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { collection, doc, updateDoc, Timestamp, writeBatch } from 'firebase/firestore';
+import { useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow, format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { listAllUsers } from '../users/actions';
 import useSWR from 'swr';
+import { generateAndUpsertPresentation } from '../doctors/actions';
 
 type Request = {
   repId: string;
   doctorId: string;
-  change: string;
+  selectedSlides: number[];
   status: 'pending' | 'approved' | 'rejected';
   createdAt: Timestamp;
 };
 
-type Doctor = { name: string };
+type Doctor = { name: string; city: string; selectedSlides: number[] };
 type User = { displayName: string };
 
 type EnrichedRequest = WithId<Request> & {
   doctorName?: string;
+  doctorCity?: string;
   repName?: string;
 };
 
 export default function AdminRequestsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
+  const { user: adminUser } = useUser();
+  const [isSubmitting, startTransition] = useTransition();
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   // Data fetching
   const { data: allUsers, isLoading: isLoadingUsersSWR } = useSWR('allUsers', listAllUsers);
@@ -55,7 +59,7 @@ export default function AdminRequestsPage() {
   const doctorsCollection = useMemo(() => firestore ? collection(firestore, 'doctors') : null, [firestore]);
   
   const { data: requests, isLoading: isLoadingRequests, forceRefetch: refetchRequests } = useCollection<Request>(requestsCollection);
-  const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsCollection);
+  const { data: doctors, isLoading: isLoadingDoctors, forceRefetch: refetchDoctors } = useCollection<Doctor>(doctorsCollection);
 
   const isLoading = isLoadingRequests || isLoadingUsersSWR || isLoadingDoctors;
 
@@ -63,40 +67,96 @@ export default function AdminRequestsPage() {
   const userMap = useMemo(() => new Map(allUsers?.map(u => [u.uid, u])), [allUsers]);
   const doctorMap = useMemo(() => new Map(doctors?.map(d => [d.id, d])), [doctors]);
 
-  const enrichedRequests = useMemo(() => {
+  const enrichedRequests = useMemo((): EnrichedRequest[] => {
     if (!requests) return [];
     return requests
       .map(req => ({
         ...req,
         doctorName: doctorMap.get(req.doctorId)?.name || 'Unknown Doctor',
+        doctorCity: doctorMap.get(req.doctorId)?.city || 'Unknown City',
         repName: userMap.get(req.repId)?.displayName || 'Unknown Rep',
       }))
       .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
   }, [requests, userMap, doctorMap]);
   
-  const handleUpdateRequestStatus = async (requestId: string, newStatus: 'approved' | 'rejected') => {
-    if (!firestore) return;
-    
-    setIsSubmitting(requestId);
-    try {
-        const requestRef = doc(firestore, 'requests', requestId);
-        await updateDoc(requestRef, { status: newStatus });
+  const handleApproveRequest = (request: EnrichedRequest) => {
+    if (!firestore || !adminUser || !request.doctorName) return;
+
+    setSubmittingId(request.id);
+    startTransition(async () => {
+      try {
+        const batch = writeBatch(firestore);
         
-        toast({
-            title: `Request ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)}`,
-            description: `The change request has been marked as ${newStatus}.`,
+        // 1. Update the doctor's document with the new slides
+        const doctorRef = doc(firestore, 'doctors', request.doctorId);
+        batch.update(doctorRef, { selectedSlides: request.selectedSlides });
+        
+        // 2. Mark the request as 'approved'
+        const requestRef = doc(firestore, 'requests', request.id);
+        batch.update(requestRef, { status: 'approved' });
+
+        // Commit the batch write
+        await batch.commit();
+
+        // 3. Trigger the presentation generation as a separate step after commit
+        const result = await generateAndUpsertPresentation({
+          doctorId: request.doctorId,
+          doctorName: request.doctorName!,
+          city: request.doctorCity!,
+          selectedSlides: request.selectedSlides,
+          adminUid: adminUser.uid,
         });
-        refetchRequests(); // Re-fetch to update the UI
-    } catch(err) {
-        console.error("Error updating request status:", err);
+
+        if (result.error) {
+          throw new Error(`Presentation generation failed: ${result.error}`);
+        }
+
         toast({
-            variant: "destructive",
-            title: "Update Failed",
-            description: "Could not update the request status. Check console for details.",
+          title: "Request Approved & PPT Regenerated",
+          description: `The slide changes for ${request.doctorName} have been applied.`,
         });
-    } finally {
-        setIsSubmitting(null);
-    }
+        
+        refetchRequests(); // Refresh requests list
+        refetchDoctors(); // Refresh doctors list (to update slides in UI if needed)
+        // No need to refetch presentations, generateAndUpsertPresentation handles it
+
+      } catch(err: any) {
+        console.error("Error approving request:", err);
+        toast({
+          variant: "destructive",
+          title: "Approval Failed",
+          description: err.message || "Could not approve the request. Check console for details.",
+        });
+      } finally {
+        setSubmittingId(null);
+      }
+    });
+  }
+
+  const handleRejectRequest = (requestId: string) => {
+    if (!firestore) return;
+    setSubmittingId(requestId);
+    startTransition(async () => {
+      try {
+          const requestRef = doc(firestore, 'requests', requestId);
+          await updateDoc(requestRef, { status: 'rejected' });
+          
+          toast({
+              title: "Request Rejected",
+              description: "The change request has been marked as rejected.",
+          });
+          refetchRequests();
+      } catch(err) {
+          console.error("Error rejecting request:", err);
+          toast({
+              variant: "destructive",
+              title: "Update Failed",
+              description: "Could not reject the request. Check console for details.",
+          });
+      } finally {
+          setSubmittingId(null);
+      }
+    });
   }
   
   const getStatusBadge = (status: Request['status']) => {
@@ -123,7 +183,7 @@ export default function AdminRequestsPage() {
         <CardHeader>
           <CardTitle>Review Slide Change Requests</CardTitle>
           <CardDescription>
-            Approve or reject requests submitted by representatives to modify doctor presentations.
+            Approve or reject requests from representatives. Approving a request will automatically update the doctor's slides and regenerate their presentation.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -138,7 +198,7 @@ export default function AdminRequestsPage() {
                 <TableRow>
                   <TableHead>Doctor</TableHead>
                   <TableHead>Requested By</TableHead>
-                  <TableHead>Request Details</TableHead>
+                  <TableHead>Proposed Slides</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -150,11 +210,10 @@ export default function AdminRequestsPage() {
                     <TableRow key={req.id}>
                       <TableCell className="font-medium">{req.doctorName}</TableCell>
                       <TableCell className="text-muted-foreground">{req.repName}</TableCell>
-                      <TableCell className="max-w-sm">
-                        <div className="flex items-start gap-2 text-sm">
-                            <MessageSquareQuote className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0"/>
-                            <p className="truncate" title={req.change}>{req.change}</p>
-                        </div>
+                      <TableCell className="max-w-sm text-muted-foreground">
+                        <p className="truncate text-xs" title={req.selectedSlides.join(', ')}>
+                            {req.selectedSlides.join(', ')}
+                        </p>
                       </TableCell>
                        <TableCell className="text-muted-foreground">
                         <span title={format(req.createdAt.toDate(), 'PPP p')}>
@@ -168,18 +227,18 @@ export default function AdminRequestsPage() {
                             <Button 
                                 size="sm" 
                                 variant="outline"
-                                onClick={() => handleUpdateRequestStatus(req.id, 'rejected')}
-                                disabled={!!isSubmitting}
+                                onClick={() => handleRejectRequest(req.id)}
+                                disabled={isSubmitting}
                             >
-                                {isSubmitting === req.id ? <Loader className="h-4 w-4 animate-spin"/> : <X className="mr-2 h-4 w-4" />}
+                                {submittingId === req.id && isSubmitting ? <Loader className="h-4 w-4 animate-spin"/> : <X className="mr-2 h-4 w-4" />}
                                 Reject
                             </Button>
                             <Button 
                                 size="sm"
-                                onClick={() => handleUpdateRequestStatus(req.id, 'approved')}
-                                disabled={!!isSubmitting}
+                                onClick={() => handleApproveRequest(req)}
+                                disabled={isSubmitting}
                             >
-                                {isSubmitting === req.id ? <Loader className="h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />}
+                                {submittingId === req.id && isSubmitting ? <Loader className="h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />}
                                 Approve
                             </Button>
                           </div>

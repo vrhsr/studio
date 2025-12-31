@@ -146,9 +146,12 @@
           "type": "string",
           "description": "The ID of the doctor for whom the update is requested."
         },
-        "change": {
-          "type": "string",
-          "description": "A description of the change being requested."
+        "selectedSlides": {
+          "type": "array",
+          "description": "Array of slide numbers proposed by the representative.",
+          "items": {
+            "type": "number"
+          }
         },
         "status": {
           "type": "string",
@@ -161,7 +164,7 @@
           "description": "Timestamp when the request was created."
         }
       },
-      "required": ["repId", "doctorId", "change", "status", "createdAt"]
+      "required": ["repId", "doctorId", "selectedSlides", "status", "createdAt"]
     }
   },
   "auth": {
