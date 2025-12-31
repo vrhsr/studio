@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -24,7 +25,6 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, query, where, Timestamp, doc } from 'firebase/firestore';
-import { SaveOfflineButton } from './SaveOfflineButton';
 
 type Presentation = {
   id: string;
@@ -186,11 +186,10 @@ export default function RepDoctorsPage() {
                     </TableCell>
                     <TableCell className="text-right space-x-2">
                       <Button asChild variant="outline" size="sm" disabled={!p.pdfUrl}>
-                        <Link href={`/rep/pdf/viewer?url=${encodeURIComponent(p.pdfUrl || '')}`} target="_blank">
+                        <a href={p.pdfUrl} target="_blank" rel="noopener noreferrer">
                           <Eye className="mr-2 h-4 w-4" /> View
-                        </Link>
+                        </a>
                       </Button>
-                      <SaveOfflineButton pdfUrl={p.pdfUrl} disabled={!p.pdfUrl} />
                       <Button asChild variant="default" size="sm" disabled={!p.pdfUrl}>
                         <a href={p.pdfUrl} download={`${p.doctorName?.replace(/ /g, '_')}_presentation.pdf`}>
                           <Download className="mr-2 h-4 w-4" />

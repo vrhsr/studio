@@ -16,7 +16,7 @@ import {
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { doc } from 'firebase/firestore';
 
@@ -31,25 +31,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   const { user, role, isUserLoading: isAuthLoading } = useUser();
   const firestore = useFirestore();
   const repAvatar = PlaceHolderImages.find((img) => img.id === 'rep-avatar');
-  const [isOffline, setIsOffline] = useState(false);
-  
-  useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    
-    // Initial check
-    if (typeof navigator.onLine !== 'undefined') {
-      setIsOffline(!navigator.onLine);
-    }
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
 
   const userProfileRef = useMemoFirebase(
       () => (firestore && user?.uid ? doc(firestore, 'users', user.uid) : null),
@@ -61,36 +42,18 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   const isUserLoading = isAuthLoading || isProfileLoading;
 
   useEffect(() => {
-    // Only redirect if we are online and definitely have no user.
-    // If offline, we trust the cached session and don't redirect.
-    if (!isUserLoading && !isOffline && (!user || role !== 'rep')) {
+    if (!isUserLoading && (!user || role !== 'rep')) {
       router.push('/rep-login');
     }
-  }, [user, role, isUserLoading, isOffline, router]);
+  }, [user, role, isUserLoading, router]);
 
-  // While loading, or if offline and no user data is cached yet, show loader.
-  // This prevents the redirect from happening prematurely on an offline app-load.
-  if (isUserLoading || (isOffline && !user)) {
-    if (!user && !isUserLoading) {
-      // This is the case for a first-time offline visit with no cached user
-    } else {
-       return (
-        <div className="flex h-screen items-center justify-center">
-          <Loader className="h-12 w-12 animate-spin text-primary" />
-        </div>
-      );
-    }
-  }
-  
-  // If we are definitely online and the user is not a rep, we can safely show the loader before redirect kicks in.
-  if (!isOffline && (!user || role !== 'rep')) {
-     return (
+  if (isUserLoading || !user || role !== 'rep') {
+    return (
       <div className="flex h-screen items-center justify-center">
         <Loader className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
-
 
   const handleLogout = () => {
     if (auth) {
@@ -99,7 +62,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
     router.push('/');
   };
 
-  // Render children if we have a user (even if offline)
   return (
     <div className="flex min-h-screen flex-col">
         <OfflineBanner />
