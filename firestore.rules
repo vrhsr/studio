@@ -77,14 +77,16 @@ service cloud.firestore {
 
     // Rules for the 'requests' collection
     match /requests/{requestId} {
-      // A rep can create a request.
+      // A rep can create a request, but only for themselves.
       allow create: if isRep() && request.resource.data.repId == request.auth.uid;
-      // A rep can read their own requests. Admins can read any request.
+      // An admin can read any request. A rep can only read their own requests.
       allow get: if isAdmin() || (isRep() && resource.data.repId == request.auth.uid);
-      // Only admins can update (approve/reject) a request.
+      // Only an admin can update (approve/reject/edit) a request.
       allow update: if isAdmin();
-      // Admins can list all requests. Reps can list their own requests.
+      // Admins can list all requests. A rep can list their own requests (will be filtered by queries in the app).
       allow list: if isAdmin() || isRep();
+      // Only admins can delete requests.
+      allow delete: if isAdmin();
     }
   }
 }
