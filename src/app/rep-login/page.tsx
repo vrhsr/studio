@@ -165,7 +165,8 @@ export default function RepLoginPage() {
             </div>
             <Button
               type="submit"
-              className="w-full"
+              size="lg"
+              className="w-full py-6 text-base font-bold"
               disabled={isLoadingPassword || isLoadingGoogle}
             >
               Sign In with Email
