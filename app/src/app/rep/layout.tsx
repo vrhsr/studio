@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -16,7 +15,7 @@ import {
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { doc } from 'firebase/firestore';
 
@@ -31,25 +30,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   const { user, role, isUserLoading: isAuthLoading } = useUser();
   const firestore = useFirestore();
   const repAvatar = PlaceHolderImages.find((img) => img.id === 'rep-avatar');
-  const [isOffline, setIsOffline] = useState(false);
-  
-  useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    
-    // Initial check
-    if (typeof navigator.onLine !== 'undefined') {
-      setIsOffline(!navigator.onLine);
-    }
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
 
   const userProfileRef = useMemoFirebase(
       () => (firestore && user?.uid ? doc(firestore, 'users', user.uid) : null),
@@ -61,44 +41,18 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
   const isUserLoading = isAuthLoading || isProfileLoading;
 
   useEffect(() => {
-    // If we are on the viewer page, don't run the auth check.
-    // The viewer is in a new tab and will handle its own loading state.
-    if (pathname.includes('/rep/pdf/viewer')) {
-      return;
-    }
-
-    // We only want to check for redirection once the auth state is fully resolved.
-    if (isUserLoading) {
-      return; // Wait until we know if a user is logged in or not.
-    }
-
-    // If we're not loading and we're not offline, and the user is not a 'rep', then redirect.
-    if (!isOffline && (!user || role !== 'rep')) {
+    if (!isUserLoading && (!user || role !== 'rep')) {
       router.push('/rep-login');
     }
-  }, [user, role, isUserLoading, isOffline, router, pathname]);
+  }, [user, role, isUserLoading, router]);
 
-  // If we are on the viewer page, we render the children directly without the layout shell.
-  if (pathname.includes('/rep/pdf/viewer')) {
-    return <>{children}</>;
-  }
-
-  if (isUserLoading) {
+  if (isUserLoading || !user || role !== 'rep') {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
-  
-  if (!isOffline && (!user || role !== 'rep')) {
-     return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
-  }
-
 
   const handleLogout = () => {
     if (auth) {

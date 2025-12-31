@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
@@ -10,6 +9,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  HeartPulse,
   Mail,
   PlusCircle,
   ArrowRight,
@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where, Timestamp, doc } from 'firebase/firestore';
 
+type Doctor = { id: string; city: string };
 type Request = {
   id: string;
   repId: string;
@@ -46,6 +47,11 @@ export default function RepDashboardPage() {
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
 
   const repCity = userProfile?.city;
+
+  const doctorsQuery = useMemoFirebase(() => {
+    if (!firestore || !repCity) return null;
+    return query(collection(firestore, 'doctors'), where('city', '==', repCity));
+  }, [firestore, repCity]);
   
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
@@ -57,10 +63,11 @@ export default function RepDashboardPage() {
     return query(collection(firestore, 'presentations'), where('city', '==', repCity));
   }, [firestore, repCity]);
 
+  const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
   const { data: requests, isLoading: isLoadingRequests } = useCollection<Request>(requestsQuery);
   const { data: presentations, isLoading: isLoadingPresentations } = useCollection<Presentation>(presentationsQuery);
   
-  const isLoading = isAuthLoading || isProfileLoading || isLoadingRequests || isLoadingPresentations;
+  const isLoading = isAuthLoading || isProfileLoading || isLoadingDoctors || isLoadingRequests || isLoadingPresentations;
   
   const dashboardStats = useMemo(() => {
     const pendingRequests = requests?.filter(r => r.status === 'pending').length || 0;
@@ -69,7 +76,7 @@ export default function RepDashboardPage() {
     return [
       {
         title: 'Presentations Ready',
-        description: 'View and download all available presentations',
+        description: 'View and download presentations for your doctors',
         count: readyPpts.toString(),
         icon: FileCheck,
         href: '/rep/doctors',
@@ -92,7 +99,7 @@ export default function RepDashboardPage() {
         color: 'text-accent',
       },
     ];
-  }, [requests, presentations]);
+  }, [doctors, requests, presentations]);
 
   if (isLoading) {
     return (
