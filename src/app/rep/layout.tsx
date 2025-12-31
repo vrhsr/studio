@@ -19,7 +19,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { doc } from 'firebase/firestore';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 
 type UserProfile = {
     city: string;
@@ -107,11 +106,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
 
   // Render children if we have a user (even if offline)
   return (
-    <SidebarProvider>
-      <Sidebar className="hidden">
-        {/* The sidebar is not shown on Rep portal, but the provider is needed */}
-      </Sidebar>
-      <SidebarInset>
+    <div className="flex min-h-screen flex-col">
         <OfflineBanner />
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
             <div className="flex items-center gap-4">
@@ -171,7 +166,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
         <main className="flex-1">
             <div className="container mx-auto p-4 md:p-6 lg:p-8">{children}</div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </div>
   );
 }
