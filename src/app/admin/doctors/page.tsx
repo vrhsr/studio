@@ -16,7 +16,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft, Loader, FileQuestion, RefreshCcw } from 'lucide-react';
+import { PlusCircle, Edit, MoreHorizontal, Trash2, ArrowLeft, Loader, FileQuestion, RefreshCcw, ShieldQuestion } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -77,35 +77,36 @@ export default function DoctorsPage() {
   const searchParams = useSearchParams();
   const cityFilter = searchParams.get('city');
   const firestore = useFirestore();
-  const { user: adminUser } = useUser();
+  const { user: adminUser, role: adminRole, isUserLoading } = useUser();
   const { toast } = useToast();
+  const isAdmin = adminRole === 'admin';
 
   const [editDoctor, setEditDoctor] = React.useState<WithId<Doctor> | null>(null);
   const [doctorToDelete, setDoctorToDelete] = React.useState<WithId<Doctor> | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState<string | null>(null);
 
   const doctorsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     const doctorsCollection = collection(firestore, 'doctors');
     if (cityFilter) {
       return query(doctorsCollection, where('city', '==', cityFilter));
     }
     return doctorsCollection;
-  }, [firestore, cityFilter]);
+  }, [firestore, cityFilter, isAdmin]);
 
   const presentationsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     const presentationsCollection = collection(firestore, 'presentations');
     if (cityFilter) {
         return query(presentationsCollection, where('city', '==', cityFilter));
     }
     return presentationsCollection;
-  }, [firestore, cityFilter]);
+  }, [firestore, cityFilter, isAdmin]);
 
   const { data: doctors, isLoading: isLoadingDoctors, error: doctorsError, forceRefetch: refetchDoctors } = useCollection<Doctor>(doctorsQuery);
   const { data: presentations, isLoading: isLoadingPresentations, forceRefetch: refetchPresentations } = useCollection<Presentation>(presentationsQuery);
 
-  const isLoading = isLoadingDoctors || isLoadingPresentations;
+  const isLoading = isUserLoading || isLoadingDoctors || isLoadingPresentations;
 
   const handleGeneration = async (doctorId: string, doctorName: string, city: string, selectedSlides: number[]) => {
       if (!adminUser) {
@@ -119,7 +120,7 @@ export default function DoctorsPage() {
       
       setIsSubmitting(`generate-${doctorId}`);
       try {
-        const raw = await generateAndUpsertPresentation({
+        const result = await generateAndUpsertPresentation({
           doctorId,
           doctorName,
           city,
@@ -127,24 +128,15 @@ export default function DoctorsPage() {
           adminUid: adminUser.uid,
         });
         
-        let result;
-        try {
-          result = typeof raw === "string" ? JSON.parse(raw) : raw;
-        } catch {
-          throw new Error("Invalid JSON response from server.");
-        }
-        
         if (result?.error) {
           throw new Error(result.error);
         }
-        
-        
 
-          toast({
-              title: 'Presentation Ready',
-              description: `PDF for ${doctorName} has been generated and is available for download.`
-          });
-          refetchPresentations();
+        toast({
+            title: 'Presentation Ready',
+            description: `PDF for ${doctorName} has been generated and is available for download.`
+        });
+        refetchPresentations();
 
       } catch (err: any) {
           console.error("Error during presentation generation/upsert:", err);
@@ -330,6 +322,27 @@ export default function DoctorsPage() {
     }
   };
 
+  if (isUserLoading) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center">
+        <Loader className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (!isAdmin) {
+    return (
+        <Card className="shadow-sm">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
+                <CardContent className="pt-4">
+                  <p>You do not have the necessary permissions to view this page. This is because your account does not have the 'admin' role. Please contact the system administrator.</p>
+                </CardContent>
+            </CardHeader>
+        </Card>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -479,3 +492,5 @@ export default function DoctorsPage() {
     </div>
   );
 }
+
+    

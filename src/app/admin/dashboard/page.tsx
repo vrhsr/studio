@@ -27,6 +27,7 @@ import {
   PlusCircle,
   UploadCloud,
   Loader,
+  ShieldQuestion,
 } from 'lucide-react';
 import Link from 'next/link';
 import { AddRepDialog } from '@/app/admin/reps/AddRepDialog';
@@ -34,7 +35,7 @@ import React, { useMemo } from 'react';
 import { AddDoctorDialog } from '../doctors/AddDoctorDialog';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { collection, query, where, Timestamp } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { sub, startOfDay, formatDistanceToNow } from 'date-fns';
 import { listAllUsers } from '../users/actions';
 import useSWR from 'swr';
@@ -68,25 +69,27 @@ type Presentation = {
 
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
+  const { role: adminRole, isUserLoading } = useUser();
+  const isAdmin = adminRole === 'admin';
 
   // Using SWR to fetch users from the server action
-  const { data: allUsers, error: usersError, isLoading: isLoadingUsersSWR, mutate: mutateUsers } = useSWR('allUsers', listAllUsers);
+  const { data: allUsers, error: usersError, isLoading: isLoadingUsersSWR, mutate: mutateUsers } = useSWR(isAdmin ? 'allUsers' : null, listAllUsers);
 
   const doctorsCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'doctors') : null),
-    [firestore]
+    () => (firestore && isAdmin ? collection(firestore, 'doctors') : null),
+    [firestore, isAdmin]
   );
   const presentationsCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'presentations') : null),
-    [firestore]
+    () => (firestore && isAdmin ? collection(firestore, 'presentations') : null),
+    [firestore, isAdmin]
   );
   const citiesCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'cities') : null),
-    [firestore]
+    () => (firestore && isAdmin ? collection(firestore, 'cities') : null),
+    [firestore, isAdmin]
   );
   const requestsCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'requests') : null),
-    [firestore]
+    () => (firestore && isAdmin ? collection(firestore, 'requests') : null),
+    [firestore, isAdmin]
   );
 
   // useCollection is still useful for realtime updates on other collections
@@ -100,6 +103,7 @@ export default function AdminDashboardPage() {
     useCollection<Request>(requestsCollection);
 
   const isLoading =
+    isUserLoading ||
     isLoadingUsersSWR ||
     isLoadingDoctors ||
     isLoadingPresentations ||
@@ -254,6 +258,20 @@ export default function AdminDashboardPage() {
       </div>
     );
   }
+  
+  if (!isAdmin) {
+    return (
+        <Card className="shadow-sm">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
+                <CardContent className="pt-4">
+                  <p>You do not have the necessary permissions to view this page. This is because your account does not have the 'admin' role. Please contact the system administrator.</p>
+                </CardContent>
+            </CardHeader>
+        </Card>
+    )
+  }
+
 
   const renderCard = (stat: (typeof stats)[0]) => {
      const card = (
@@ -385,3 +403,5 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+
+    
