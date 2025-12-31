@@ -465,6 +465,15 @@ function PresentationsComponent() {
                             View
                         </Button>
                        )}
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => setEditingPresentation(presentation)}
+                            disabled={isTransitioning || !!generatingId}
+                        >
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit
+                        </Button>
                        <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0" disabled={isTransitioning || !!generatingId}>
@@ -473,12 +482,21 @@ function PresentationsComponent() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem
-                                onClick={() => setEditingPresentation(presentation)}
-                                disabled={isTransitioning || !!generatingId}
+                            <DropdownMenuLabel>More Actions</DropdownMenuLabel>
+                             <DropdownMenuItem 
+                                onClick={() => {
+                                    if(presentation.pdfUrl) {
+                                        const link = document.createElement('a');
+                                        link.href = presentation.pdfUrl;
+                                        link.setAttribute('download', `${presentation.doctorName?.replace(/ /g, '_')}_presentation.pdf`);
+                                        document.body.appendChild(link);
+                                        link.click();
+                                        document.body.removeChild(link);
+                                    }
+                                }}
+                                disabled={!presentation.pdfUrl}
                             >
-                                <Edit className="mr-2 h-4 w-4" /> Edit Slides
+                              <Download className="mr-2 h-4 w-4" /> Download PDF
                             </DropdownMenuItem>
                             <DropdownMenuItem 
                                 onClick={() => handleRegenerate(presentation)}
@@ -550,3 +568,5 @@ export default function PresentationsPage() {
     )
 }
  
+
+    
