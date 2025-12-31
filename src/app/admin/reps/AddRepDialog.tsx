@@ -41,7 +41,7 @@ interface AddRepDialogProps {
 export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded, triggerButton }: AddRepDialogProps) {
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
-  const [phone, setPhone] = React.useState('');
+  const [phone, setPhone] = React.useState('+91');
   const [role, setRole] = React.useState<'admin' | 'rep'>('rep');
   const [city, setCity] = React.useState<string | undefined>(defaultCity);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -99,7 +99,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
       // Reset form
       setName('');
       setEmail('');
-      setPhone('');
+      setPhone('+91');
       setRole('rep');
       setCity(defaultCity || undefined);
 
