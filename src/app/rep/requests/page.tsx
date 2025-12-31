@@ -10,7 +10,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, PlusCircle, FileQuestion, Send } from 'lucide-react';
+import { Loader, PlusCircle, FileQuestion, Send, ChevronsUpDown } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, query, where, Timestamp, addDoc, doc } from 'firebase/firestore';
 import {
@@ -23,7 +23,20 @@ import {
   DialogClose,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from '@/components/ui/table';
@@ -32,6 +45,8 @@ import { Badge } from '@/components/ui/badge';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { EditSlidesForm } from '@/app/admin/doctors/AddDoctorDialog';
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 type Doctor = { id: string; name: string; city: string; selectedSlides: number[] };
 type UserProfile = { city: string };
@@ -42,16 +57,20 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const handleDoctorSelect = (doctorId: string) => {
-    const doctor = doctors.find(d => d.id === doctorId);
-    if (doctor) {
-      setSelectedDoctor(doctor);
+  const handleDoctorSelect = (doctor: Doctor) => {
+    setSelectedDoctor(doctor);
+    setPopoverOpen(false); // Close popover on select
+  };
+
+  const handleNext = () => {
+    if (selectedDoctor) {
       setStep('slides');
     }
-  };
+  }
 
   const handleSlideSave = async (slides: number[]) => {
     if (!firestore || !selectedDoctor) return;
@@ -106,9 +125,9 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogTrigger asChild>
-        <Button>
+        <Button onClick={() => setIsOpen(true)}>
           <PlusCircle className="mr-2 h-4 w-4" /> New Request
         </Button>
       </DialogTrigger>
@@ -118,30 +137,61 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
             <DialogHeader>
               <DialogTitle>Request a Slide Change</DialogTitle>
               <DialogDescription>
-                Select a doctor to propose changes for their presentation.
+                Select a doctor to propose changes for their presentation. You can type to search.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
                 <div>
                     <Label htmlFor="doctor-select">Doctor</Label>
-                    <Select onValueChange={handleDoctorSelect}>
-                        <SelectTrigger id="doctor-select">
-                            <SelectValue placeholder="Select a doctor..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {doctors.map(doc => (
-                                <SelectItem key={doc.id} value={doc.id}>
-                                    {doc.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={popoverOpen}
+                            className="w-full justify-between"
+                            >
+                            {selectedDoctor
+                                ? selectedDoctor.name
+                                : "Select a doctor..."}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                                <CommandInput placeholder="Search doctor..." />
+                                <CommandList>
+                                    <CommandEmpty>No doctor found.</CommandEmpty>
+                                    <CommandGroup>
+                                        {doctors.map((doc) => (
+                                        <CommandItem
+                                            key={doc.id}
+                                            value={doc.name}
+                                            onSelect={() => handleDoctorSelect(doc)}
+                                        >
+                                            <Check
+                                            className={cn(
+                                                "mr-2 h-4 w-4",
+                                                selectedDoctor?.id === doc.id ? "opacity-100" : "opacity-0"
+                                            )}
+                                            />
+                                            {doc.name}
+                                        </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
                 </div>
             </div>
             <DialogFooter>
                 <DialogClose asChild>
                     <Button variant="outline">Cancel</Button>
                 </DialogClose>
+                <Button onClick={handleNext} disabled={!selectedDoctor}>
+                    Next: Edit Slides
+                </Button>
             </DialogFooter>
           </>
         ) : selectedDoctor ? (
