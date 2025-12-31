@@ -24,11 +24,6 @@ type UserProfile = {
     city: string;
 }
 
-const navItems = [
-    { href: '/rep/doctors', icon: Stethoscope, label: 'Doctors & PPTs' },
-    { href: '/rep/requests', icon: PlusCircle, label: 'Propose Doctor' },
-]
-
 export default function RepLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -116,21 +111,6 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
                         SPICASG Portal
                     </span>
                 </Link>
-                <nav className="hidden md:flex items-center gap-2">
-                    {navItems.map(item => (
-                        <Button 
-                            key={item.href}
-                            asChild
-                            variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
-                            size="sm"
-                        >
-                            <Link href={item.href}>
-                                <item.icon className="mr-2 h-4 w-4" />
-                                {item.label}
-                            </Link>
-                        </Button>
-                    ))}
-                </nav>
             </div>
             {user && (
             <DropdownMenu>

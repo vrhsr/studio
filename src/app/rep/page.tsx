@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -11,14 +12,14 @@ import {
 import {
   HeartPulse,
   Mail,
-  Download,
-  Bell,
+  PlusCircle,
   ArrowRight,
   Loader,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where, Timestamp, doc } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
 
 type Doctor = { id: string; city: string };
 type Request = {
@@ -58,14 +59,13 @@ export default function RepDashboardPage() {
   
   const isLoading = isAuthLoading || isProfileLoading || isLoadingDoctors || isLoadingRequests;
   
-  const dashboardItems = useMemo(() => {
-    
+  const dashboardStats = useMemo(() => {
     const pendingRequests = requests?.filter(r => r.status === 'pending').length || 0;
 
     return [
       {
-        title: 'Doctors',
-        description: 'View presentations for your doctors',
+        title: 'Doctors & Presentations',
+        description: 'View and download presentations for your doctors',
         count: doctors?.length?.toString() ?? '0',
         icon: HeartPulse,
         href: '/rep/doctors',
@@ -73,27 +73,11 @@ export default function RepDashboardPage() {
       },
       {
         title: 'Pending Requests',
-        description: 'Track updates you have requested',
+        description: 'Track updates you have submitted for review',
         count: pendingRequests.toString(),
         icon: Mail,
         href: '/rep/requests',
         color: 'text-yellow-500',
-      },
-      {
-        title: 'Offline Files',
-        description: 'Access downloaded presentations',
-        count: '0',
-        icon: Download,
-        href: '#', // Not yet implemented
-        color: 'text-green-500',
-      },
-      {
-        title: 'New Updates',
-        description: 'New PPTs are ready for download',
-        count: '0',
-        icon: Bell,
-        href: '#', // Not yet implemented
-        color: 'text-accent',
       },
     ];
   }, [doctors, requests]);
@@ -116,7 +100,7 @@ export default function RepDashboardPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {dashboardItems.map((item) => (
+        {dashboardStats.map((item) => (
           <Card
             key={item.title}
             className="group flex flex-col transition-all hover:border-primary/50 hover:shadow-lg"
@@ -141,6 +125,24 @@ export default function RepDashboardPage() {
           </Card>
         ))}
       </div>
+      
+      <Card className="group transition-all hover:border-accent/50 hover:shadow-lg">
+        <CardHeader>
+          <CardTitle className="font-headline text-2xl">Propose a Change</CardTitle>
+          <CardDescription>
+            Need to add a new doctor or update an existing one's slides? Submit a request for admin approval.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+            <Button asChild>
+                <Link href="/rep/requests">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Propose a New Doctor
+                </Link>
+            </Button>
+        </CardContent>
+      </Card>
+
     </div>
   );
 }
