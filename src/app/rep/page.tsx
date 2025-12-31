@@ -19,7 +19,6 @@ import {
 import Link from 'next/link';
 import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where, Timestamp, doc } from 'firebase/firestore';
-import { Button } from '@/components/ui/button';
 
 type Doctor = { id: string; city: string };
 type Request = {
@@ -79,6 +78,14 @@ export default function RepDashboardPage() {
         href: '/rep/requests',
         color: 'text-yellow-500',
       },
+      {
+        title: 'Propose a Change',
+        description: 'Add a new doctor or update slides',
+        count: '+',
+        icon: PlusCircle,
+        href: '/rep/requests',
+        color: 'text-accent',
+      },
     ];
   }, [doctors, requests]);
 
@@ -99,7 +106,7 @@ export default function RepDashboardPage() {
         </h1>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {dashboardStats.map((item) => (
           <Card
             key={item.title}
@@ -116,7 +123,7 @@ export default function RepDashboardPage() {
                 <item.icon className={`h-8 w-8 ${item.color}`} />
               </CardHeader>
               <CardContent className="flex flex-grow items-end justify-between">
-                <p className="text-4xl font-bold">{item.count}</p>
+                <p className={`text-4xl font-bold ${item.count === '+' ? 'text-muted-foreground' : ''}`}>{item.count}</p>
                 <div className="flex items-center text-sm text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary">
                   View <ArrowRight className="ml-1 h-4 w-4" />
                 </div>
@@ -125,24 +132,6 @@ export default function RepDashboardPage() {
           </Card>
         ))}
       </div>
-      
-      <Card className="group transition-all hover:border-accent/50 hover:shadow-lg">
-        <CardHeader>
-          <CardTitle className="font-headline text-2xl">Propose a Change</CardTitle>
-          <CardDescription>
-            Need to add a new doctor or update an existing one's slides? Submit a request for admin approval.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-            <Button asChild>
-                <Link href="/rep/requests">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Propose a New Doctor
-                </Link>
-            </Button>
-        </CardContent>
-      </Card>
-
     </div>
   );
 }
