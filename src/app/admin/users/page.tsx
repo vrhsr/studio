@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -51,7 +52,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader, Users, ShieldQuestion, MoreHorizontal, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { AddRepDialog } from '../reps/AddRepDialog';
 import { Button } from '@/components/ui/button';
@@ -136,14 +137,15 @@ export default function UsersPage() {
   
 
   const proceedWithRoleChange = async () => {
-    if (!roleChangeToConfirm) return;
+    if (!roleChangeToConfirm || !currentUser) return;
+    const { uid, newRole, displayName } = roleChangeToConfirm;
 
     startTransition(async () => {
       try {
-        await setUserRole(roleChangeToConfirm.uid, roleChangeToConfirm.newRole);
+        await setUserRole(uid, newRole, currentUser.uid, displayName);
         toast({
           title: 'Role Updated',
-          description: `${roleChangeToConfirm.displayName}'s role has been set to ${roleChangeToConfirm.newRole}.`,
+          description: `${displayName}'s role has been set to ${newRole}. The user must log out and log back in for the changes to apply.`,
         });
         await fetchUsers(); // Refresh the user list
       } catch (err: any) {
@@ -177,12 +179,13 @@ export default function UsersPage() {
   };
   
   const proceedWithRoleChangeOnNoConfirm = async (uid: string, newRole: 'rep', displayName: string) => {
+    if (!currentUser) return;
      startTransition(async () => {
       try {
-        await setUserRole(uid, newRole);
+        await setUserRole(uid, newRole, currentUser.uid, displayName);
         toast({
           title: 'Role Updated',
-          description: `${displayName}'s role has been set to ${newRole}.`,
+          description: `${displayName}'s role has been set to ${newRole}. The user must log out and log back in for the changes to apply.`,
         });
         await fetchUsers(); // Refresh the user list
       } catch (err: any) {
@@ -198,13 +201,14 @@ export default function UsersPage() {
 
 
   const proceedWithCityChange = async () => {
-    if (!cityChangeToConfirm) return;
+    if (!cityChangeToConfirm || !currentUser) return;
+    const { uid, newCity, displayName } = cityChangeToConfirm;
     startTransition(async () => {
         try {
-            await setUserCity(cityChangeToConfirm.uid, cityChangeToConfirm.newCity);
+            await setUserCity(uid, newCity, currentUser.uid, displayName);
             toast({
                 title: 'City Updated',
-                description: `${cityChangeToConfirm.displayName}'s city has been changed to ${cityChangeToConfirm.newCity}.`,
+                description: `${displayName}'s city has been changed to ${newCity}. The user must log out and log back in for the changes to apply.`,
             });
             await fetchUsers();
         } catch (err: any) {
@@ -233,23 +237,17 @@ export default function UsersPage() {
   }
 
   const handleDeleteUser = async () => {
-    if (!userToDelete || !firestore || !currentUser) return;
+    if (!userToDelete || !currentUser) return;
+    
+    const { uid, displayName, email } = userToDelete;
+    const targetName = displayName || email || 'this user';
+    
     startTransition(async () => {
         try {
-            await deleteUser(userToDelete.uid);
-
-            // Log activity
-            const activityCollection = collection(firestore, 'activity');
-            await addDoc(activityCollection, {
-              userId: currentUser.uid,
-              action: 'Deleted User',
-              subject: userToDelete.displayName || userToDelete.email,
-              createdAt: serverTimestamp(),
-            });
-
+            await deleteUser(uid, currentUser.uid, targetName);
             toast({
                 title: 'User Deleted',
-                description: `${userToDelete.displayName || userToDelete.email} has been permanently deleted.`,
+                description: `${targetName} has been permanently deleted.`,
             });
             await fetchUsers();
         } catch (err: any) {
@@ -476,7 +474,7 @@ export default function UsersPage() {
             <AlertDialogCancel onClick={() => setRoleChangeToConfirm(null)}>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={proceedWithRoleChange} disabled={isSubmitting}>
               {isSubmitting && <Loader className="mr-2 h-4 w-4 animate-spin" />}
-              Confirm
+              Confirm & Grant Admin
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -488,7 +486,7 @@ export default function UsersPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm City Change</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to change city for <span className="font-bold">{cityChangeToConfirm?.displayName}</span> from <span className="font-bold">{cityChangeToConfirm?.oldCity}</span> to <span className="font-bold">{cityChangeToConfirm?.newCity}</span>?
+              Are you sure you want to change city for <span className="font-bold">{cityChangeToConfirm?.displayName}</span> from <span className="font-bold">{cityChangeToConfirm?.oldCity}</span> to <span className="font-bold">{cityChangeToConfirm?.newCity}</span>? The user must log out and back in for this to take effect.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

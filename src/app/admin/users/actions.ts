@@ -4,6 +4,7 @@
 import { adminAuth, adminFirestore } from '@/lib/firebaseAdmin';
 import { z } from 'zod';
 import { UserRecord } from 'firebase-admin/auth';
+import { Timestamp } from 'firebase-admin/firestore';
 
 /**
  * Generates a random, temporary password.
@@ -20,6 +21,7 @@ const CreateUserInputSchema = z.object({
   phone: z.string().min(1, 'Phone number is required'),
   role: z.enum(['admin', 'rep']),
   city: z.string(),
+  actorId: z.string().min(1, 'Actor ID is required'),
 });
 
 export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) => {
@@ -27,7 +29,7 @@ export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) =
   if (!validation.success) {
     throw new Error(`Invalid input: ${validation.error.flatten().fieldErrors}`);
   }
-  const { name, email, phone, role, city } = validation.data;
+  const { name, email, phone, role, city, actorId } = validation.data;
   
   const temporaryPassword = generateTemporaryPassword();
 
@@ -58,6 +60,14 @@ export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) =
     city: role === 'rep' ? city : null,
     active: true
   });
+
+  // 4. Log the activity
+  await adminFirestore.collection('activity').add({
+    userId: actorId,
+    action: 'Created User',
+    subject: `${name} (${role})`,
+    createdAt: Timestamp.now(),
+  });
   
   console.log(`Successfully created new user: ${userRecord.uid}`);
   return { uid: userRecord.uid, temporaryPassword };
@@ -67,10 +77,12 @@ export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) =
 const SetUserRoleInputSchema = z.object({
   uid: z.string().min(1, 'UID is required'),
   role: z.enum(['admin', 'rep']),
+  actorId: z.string().min(1, 'Actor ID is required'),
+  targetName: z.string().min(1, 'Target name is required'),
 });
 
-export const setUserRole = async (uid: string, role: 'admin' | 'rep') => {
-   const validation = SetUserRoleInputSchema.safeParse({uid, role});
+export const setUserRole = async (uid: string, role: 'admin' | 'rep', actorId: string, targetName: string) => {
+   const validation = SetUserRoleInputSchema.safeParse({uid, role, actorId, targetName});
    if (!validation.success) {
     throw new Error(`Invalid input: ${validation.error.flatten().fieldErrors}`);
   }
@@ -84,6 +96,15 @@ export const setUserRole = async (uid: string, role: 'admin' | 'rep') => {
 
   await adminAuth.setCustomUserClaims(uid, newClaims);
   await adminFirestore.collection('users').doc(uid).update({ role: role, city: newClaims.city || null });
+
+  // Log the activity
+  await adminFirestore.collection('activity').add({
+      userId: actorId,
+      action: `Set Role to ${role.toUpperCase()}`,
+      subject: targetName,
+      createdAt: Timestamp.now(),
+  });
+
   await adminAuth.revokeRefreshTokens(uid);
   console.log(`Set role '${role}' for user ${uid}`);
   return { success: true };
@@ -93,10 +114,12 @@ export const setUserRole = async (uid: string, role: 'admin' | 'rep') => {
 const SetUserCityInputSchema = z.object({
   uid: z.string().min(1, 'UID is required'),
   city: z.string().min(1, 'City is required'),
+  actorId: z.string().min(1, 'Actor ID is required'),
+  targetName: z.string().min(1, 'Target name is required'),
 });
 
-export const setUserCity = async (uid: string, city: string) => {
-  const validation = SetUserCityInputSchema.safeParse({uid, city});
+export const setUserCity = async (uid: string, city: string, actorId: string, targetName: string) => {
+  const validation = SetUserCityInputSchema.safeParse({uid, city, actorId, targetName});
    if (!validation.success) {
     throw new Error(`Invalid input: ${validation.error.flatten().fieldErrors}`);
   }
@@ -110,6 +133,15 @@ export const setUserCity = async (uid: string, city: string) => {
   const newClaims = { ...claims, city };
   await adminAuth.setCustomUserClaims(uid, newClaims);
   await adminFirestore.collection('users').doc(uid).update({ city });
+
+  // Log the activity
+  await adminFirestore.collection('activity').add({
+      userId: actorId,
+      action: `Set City to ${city}`,
+      subject: targetName,
+      createdAt: Timestamp.now(),
+  });
+
   await adminAuth.revokeRefreshTokens(uid);
   console.log(`Set city '${city}' for user ${uid}`);
   return { success: true };
@@ -118,10 +150,12 @@ export const setUserCity = async (uid: string, city: string) => {
 
 const DeleteUserInputSchema = z.object({
   uid: z.string().min(1, 'UID is required'),
+  actorId: z.string().min(1, 'Actor ID is required'),
+  targetName: z.string().min(1, 'Target name is required'),
 });
 
-export const deleteUser = async (uid: string) => {
-  const validation = DeleteUserInputSchema.safeParse({uid});
+export const deleteUser = async (uid: string, actorId: string, targetName: string) => {
+  const validation = DeleteUserInputSchema.safeParse({uid, actorId, targetName});
    if (!validation.success) {
     throw new Error(`Invalid input: ${validation.error.flatten().fieldErrors}`);
   }
@@ -131,6 +165,14 @@ export const deleteUser = async (uid: string) => {
   // 2. Delete from Firestore
   await adminFirestore.collection('users').doc(uid).delete();
   
+  // 3. Log the activity
+  await adminFirestore.collection('activity').add({
+      userId: actorId,
+      action: 'Deleted User',
+      subject: targetName,
+      createdAt: Timestamp.now(),
+  });
+
   console.log(`Successfully deleted user ${uid}`);
   return { success: true };
 }
