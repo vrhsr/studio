@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { LogOut, Stethoscope, Loader } from 'lucide-react';
+import { LogOut, Stethoscope, Loader, PlusCircle } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -13,14 +13,33 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useUser, useAuth } from '@/firebase';
-import { useRouter } from 'next/navigation';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { OfflineBanner } from '@/components/OfflineBanner';
+import { doc } from 'firebase/firestore';
+
+type UserProfile = {
+    city: string;
+}
 
 export default function RepLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const auth = useAuth();
-  const { user, role, isUserLoading } = useUser();
+  const { user, role, isUserLoading: isAuthLoading } = useUser();
+  const firestore = useFirestore();
+  const repAvatar = PlaceHolderImages.find((img) => img.id === 'rep-avatar');
+
+  const userProfileRef = useMemoFirebase(
+      () => (firestore && user?.uid ? doc(firestore, 'users', user.uid) : null),
+      [firestore, user?.uid]
+  );
+  
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  const isUserLoading = isAuthLoading || isProfileLoading;
 
   useEffect(() => {
     if (!isUserLoading && (!user || role !== 'rep')) {
@@ -45,6 +64,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
+        <OfflineBanner />
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
             <div className="flex items-center gap-4">
                  <Link href="/rep" className="flex items-center gap-2">
@@ -63,8 +83,13 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
                     >
                     <div className="text-right">
                         <p className="text-sm font-semibold">{user.displayName || 'Rep User'}</p>
+                        <p className="text-xs text-muted-foreground">City: {userProfile?.city || 'N/A'}</p>
                     </div>
                     <Avatar>
+                        <AvatarImage
+                        src={repAvatar?.imageUrl}
+                        data-ai-hint={repAvatar?.imageHint}
+                        />
                         <AvatarFallback>{user.displayName?.substring(0,2) || 'RP'}</AvatarFallback>
                     </Avatar>
                     </Button>

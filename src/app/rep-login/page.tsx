@@ -105,100 +105,111 @@ export default function RepLoginPage() {
 
   return (
     <>
-    <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-blue-100 via-purple-100 to-blue-200">
-      <Card className="relative w-full max-w-md shadow-2xl">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute left-4 top-4 text-muted-foreground"
-          asChild
-        >
-          <Link href="/">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">Back</span>
-          </Link>
-        </Button>
-        <CardHeader className="pt-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Stethoscope className="h-8 w-8" />
+      <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-blue-200 p-4">
+        <div className="w-full max-w-4xl rounded-xl bg-card/50 shadow-2xl backdrop-blur-lg md:grid md:grid-cols-2">
+          
+          {/* Left Side: Branding */}
+          <div className="hidden flex-col justify-center p-12 text-foreground md:flex">
+            <Link href="/" className="mb-6 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Stethoscope className="h-7 w-7" />
+              </div>
+              <h1 className="font-headline text-3xl font-bold">SPICASG Portal</h1>
+            </Link>
+            <p className="text-lg text-muted-foreground">
+              Welcome back, Representative. Access your sales tools and personalized presentations.
+            </p>
           </div>
-          <CardTitle className="font-headline text-3xl">
-            Representative Login
-          </CardTitle>
-          <CardDescription>
-            Access your sales and presentation portal.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handlePasswordLogin} className="space-y-4">
-             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="rep@example.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoadingPassword || isLoadingGoogle}
-              />
+
+          {/* Right Side: Login Form */}
+          <div className="relative flex flex-col justify-center rounded-xl bg-card p-6 sm:p-8">
+             <Button
+                variant="ghost"
+                size="icon"
+                className="absolute left-4 top-4 text-muted-foreground md:hidden"
+                asChild
+            >
+                <Link href="/">
+                    <ArrowLeft className="h-4 w-4" />
+                    <span className="sr-only">Back</span>
+                </Link>
+            </Button>
+            <div className="text-center">
+              <h2 className="font-headline text-2xl font-bold tracking-tight">Representative Login</h2>
+              <p className="text-sm text-muted-foreground">Sign in to your portal</p>
             </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Button 
+            
+            <form onSubmit={handlePasswordLogin} className="mt-6 space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="rep@example.com"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={isLoadingPassword || isLoadingGoogle}
+                />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <Button
                     type="button"
-                    variant="link" 
+                    variant="link"
                     className="p-0 h-auto text-xs text-muted-foreground"
                     onClick={() => setIsForgotPasswordOpen(true)}
-                >
+                  >
                     Forgot Password?
-                </Button>
+                  </Button>
+                </div>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={isLoadingPassword || isLoadingGoogle}
+                />
               </div>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full text-base font-bold"
                 disabled={isLoadingPassword || isLoadingGoogle}
-              />
+              >
+                 {isLoadingPassword && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
+                Sign In with Email
+              </Button>
+            </form>
+
+            <div className="my-4 flex items-center">
+              <Separator />
+              <span className="mx-4 shrink-0 text-xs text-muted-foreground">OR</span>
+              <Separator />
             </div>
+
             <Button
-              type="submit"
-              size="lg"
-              className="w-full py-6 text-base font-bold"
+              variant="outline"
+              className="w-full"
+              onClick={handleGoogleLogin}
               disabled={isLoadingPassword || isLoadingGoogle}
             >
-              Sign In with Email
+              {isLoadingGoogle && <Loader className="mr-2 h-4 w-4 animate-spin"/>}
+              {!isLoadingGoogle && <Chrome className="mr-2 h-5 w-5" />}
+              Sign in with Google
             </Button>
-          </form>
 
-          <div className="my-4 flex items-center">
-            <Separator />
-            <span className="mx-4 shrink-0 text-xs text-muted-foreground">OR</span>
-            <Separator />
+            {error && (
+              <p className="mt-4 text-center text-sm text-destructive">
+                {error}
+              </p>
+            )}
           </div>
-
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={handleGoogleLogin}
-            disabled={isLoadingPassword || isLoadingGoogle}
-          >
-            <Chrome className="mr-2 h-5 w-5" />
-            Sign in with Google
-          </Button>
-
-          {error && (
-            <p className="mt-4 text-center text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-    <ForgotPasswordDialog open={isForgotPasswordOpen} onOpenChange={setIsForgotPasswordOpen} />
+        </div>
+      </div>
+      <ForgotPasswordDialog open={isForgotPasswordOpen} onOpenChange={setIsForgotPasswordOpen} />
     </>
   );
 }
