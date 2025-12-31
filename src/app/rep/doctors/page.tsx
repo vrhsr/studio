@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Loader, Search, FileQuestion, Eye, Download } from 'lucide-react';
-import Link from 'next/link';
 import { formatDistanceToNow, format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -150,7 +149,7 @@ export default function RepDoctorsPage() {
        <Card>
         <CardHeader>
           <CardTitle>Your Assigned Doctors</CardTitle>
-          <CardDescription>View, download, or save presentations for offline use.</CardDescription>
+          <CardDescription>View and download presentations.</CardDescription>
         </CardHeader>
         <CardContent>
            {presentationsError ? (

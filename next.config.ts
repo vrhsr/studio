@@ -1,14 +1,5 @@
 
 import type { NextConfig } from 'next';
-import CopyWebpackPlugin from 'copy-webpack-plugin';
-
-const withPWA = require("next-pwa")({
-  dest: "public",
-  register: true,
-  skipWaiting: true,
-  publicExcludes: ['!noprecache/**/*', '/admin/**/*'],
-  sw: 'sw.js',
-});
 
 const nextConfig: NextConfig = {
   typescript: {
@@ -26,26 +17,9 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'ezogujldmpxycodwboos.supabase.co', pathname: '/**' },
     ],
   },
-  serverExternalPackages: ["@aws-sdk/*"],
   experimental: {
     turbo: {},
   },
-  webpack: (config, { isServer }) => {
-    // Copy the pdf.js worker to the public directory
-    if (!isServer) {
-      config.plugins.push(
-        new CopyWebpackPlugin({
-          patterns: [
-            {
-              from: 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
-              to: 'public/pdf.worker.min.js',
-            },
-          ],
-        })
-      );
-    }
-    return config;
-  },
 };
 
-export default withPWA(nextConfig);
+export default nextConfig;

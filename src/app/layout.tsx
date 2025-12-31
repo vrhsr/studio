@@ -15,7 +15,6 @@ const lora = Lora({
 export const metadata: Metadata = {
   title: 'SPICASG Portal',
   description: 'Automated PPT generation for medical representatives.',
-  manifest: '/manifest.json',
 };
 
 export default function RootLayout({
@@ -29,10 +28,6 @@ export default function RootLayout({
       className={cn(inter.variable, lora.variable)}
       style={{ colorScheme: 'light' }}
     >
-      <head>
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#7EC8E3" />
-      </head>
       <body className={cn('min-h-screen bg-background font-body antialiased')}>
         <FirebaseClientProvider>
           {children}
