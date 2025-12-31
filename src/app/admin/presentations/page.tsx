@@ -19,18 +19,18 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye } from 'lucide-react';
+import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye, ChevronsUpDown, X } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { generateAndUpsertPresentation } from '../doctors/actions';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 
 
 type Presentation = { 
@@ -53,13 +53,18 @@ type Doctor = {
 type EnrichedPresentation = WithId<Presentation> & {
   doctorName?: string;
   doctorSlides?: number[];
+  status: 'ready' | 'pending' | 'failed' | 'generating' | 'unknown';
 };
 
 function PresentationsComponent() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  const searchTerm = searchParams.get('q') || '';
+  const cityFilter = searchParams.get('city');
   const statusFilter = searchParams.get('status');
   
-  const [searchTerm, setSearchTerm] = useState('');
   const [isTransitioning, startTransition] = useTransition();
   const [generatingId, setGeneratingId] = useState<string | null>(null);
 
@@ -85,47 +90,80 @@ function PresentationsComponent() {
     if (!doctors) return new Map<string, Omit<Doctor, 'id'>>();
     return new Map(doctors.map(doc => [doc.id, { name: doc.name, city: doc.city, selectedSlides: doc.selectedSlides }]));
   }, [doctors]);
+  
+  const availableCities = useMemo(() => {
+    if (!presentations) return [];
+    return [...new Set(presentations.map(p => p.city))].sort();
+  }, [presentations]);
+
+  const availableStatuses = ['ready', 'pending', 'failed'];
+
+  const handleFilterChange = (key: 'q' | 'city' | 'status', value: string | null) => {
+    const current = new URLSearchParams(Array.from(searchParams.entries()));
+    if (!value) {
+      current.delete(key);
+    } else {
+      current.set(key, value);
+    }
+    const search = current.toString();
+    const query = search ? `?${search}` : '';
+    router.push(`${pathname}${query}`);
+  };
+
 
   const enrichedPresentations = useMemo((): EnrichedPresentation[] => {
     if (!presentations) return [];
     
     let enriched = presentations.map(p => {
       const doctorInfo = doctorsMap.get(p.doctorId);
+      let status: EnrichedPresentation['status'] = 'unknown';
+
+      if (generatingId === p.id) {
+          status = 'generating';
+      } else if (p.error) {
+          status = 'failed';
+      } else if (p.dirty) {
+          status = 'pending';
+      } else if (p.pdfUrl) {
+          status = 'ready';
+      }
+
       return {
         ...p,
         doctorName: doctorInfo?.name || 'Unknown Doctor',
-        doctorSlides: doctorInfo?.selectedSlides || []
+        doctorSlides: doctorInfo?.selectedSlides || [],
+        status,
       }
     });
 
-    if (statusFilter === 'error') {
-        enriched = enriched.filter(p => p.error);
+    if (statusFilter) {
+        enriched = enriched.filter(p => p.status === statusFilter);
     }
-    
+    if (cityFilter) {
+        enriched = enriched.filter(p => p.city === cityFilter);
+    }
     if (searchTerm) {
         enriched = enriched.filter(p => 
-            (p.doctorName && p.doctorName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            p.city.toLowerCase().includes(searchTerm.toLowerCase())
+            (p.doctorName && p.doctorName.toLowerCase().includes(searchTerm.toLowerCase()))
         );
     }
     return enriched.sort((a, b) => b.updatedAt.toDate().getTime() - a.updatedAt.toDate().getTime());
 
-  }, [presentations, doctorsMap, searchTerm, statusFilter]);
+  }, [presentations, doctorsMap, searchTerm, statusFilter, cityFilter, generatingId]);
 
   const getStatusBadge = (presentation: EnrichedPresentation) => {
-     if (generatingId === presentation.id) {
-        return <Badge className="bg-blue-100 text-blue-800 animate-pulse">Generating...</Badge>
+     switch(presentation.status) {
+        case 'generating':
+            return <Badge className="bg-blue-100 text-blue-800 animate-pulse">Generating...</Badge>;
+        case 'failed':
+            return <Badge variant="destructive" title={presentation.error}>Failed</Badge>;
+        case 'pending':
+            return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+        case 'ready':
+            return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
+        default:
+            return <Badge variant="outline">Unknown</Badge>;
      }
-     if (presentation.error) {
-        return <Badge variant="destructive" title={presentation.error}>Failed</Badge>;
-     }
-     if (presentation.dirty) {
-        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
-    }
-    if (presentation.pdfUrl) {
-        return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
-    }
-    return <Badge variant="outline">Unknown</Badge>;
   }
 
   const handleGenerate = async (presentation: EnrichedPresentation) => {
@@ -201,10 +239,10 @@ function PresentationsComponent() {
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by doctor or city..."
+            placeholder="Search by doctor name..."
             className="pl-9"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => handleFilterChange('q', e.target.value)}
           />
         </div>
       </div>
@@ -228,9 +266,60 @@ function PresentationsComponent() {
             <TableHeader>
               <TableRow>
                 <TableHead>Doctor Name</TableHead>
-                <TableHead>City</TableHead>
+                <TableHead>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="-ml-4">
+                                City
+                                <ChevronsUpDown className="ml-2 h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                            <DropdownMenuLabel>Filter by City</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                             <DropdownMenuItem onSelect={() => handleFilterChange('city', null)}>
+                                All Cities
+                            </DropdownMenuItem>
+                            {availableCities.map(city => (
+                                <DropdownMenuCheckboxItem
+                                    key={city}
+                                    checked={cityFilter === city}
+                                    onSelect={() => handleFilterChange('city', city)}
+                                >
+                                    {city}
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </TableHead>
                 <TableHead>Last Updated</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>
+                     <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="-ml-4">
+                                Status
+                                <ChevronsUpDown className="ml-2 h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                            <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => handleFilterChange('status', null)}>
+                                All Statuses
+                            </DropdownMenuItem>
+                            {availableStatuses.map(status => (
+                                <DropdownMenuCheckboxItem
+                                    key={status}
+                                    checked={statusFilter === status}
+                                    onSelect={() => handleFilterChange('status', status)}
+                                    className="capitalize"
+                                >
+                                    {status}
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -253,7 +342,7 @@ function PresentationsComponent() {
                         {getStatusBadge(presentation)}
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                       {presentation.dirty || presentation.error ? (
+                       {presentation.status === 'pending' || presentation.status === 'failed' ? (
                          <Button 
                             variant="secondary" 
                             size="sm" 
@@ -321,13 +410,14 @@ function PresentationsComponent() {
                         <FileQuestion className="h-12 w-12 text-muted-foreground/50"/>
                         <h3 className="mt-4 text-lg font-semibold">No Presentations Found</h3>
                         <p className="mt-1 text-sm">
-                            {searchTerm 
-                                ? `No presentations match your search for "${searchTerm}".`
-                                : statusFilter === 'error' 
-                                ? 'No presentations with errors found.'
+                            {searchTerm || cityFilter || statusFilter
+                                ? `No presentations match your current filters.`
                                 : "Assign slides to a doctor to create a presentation."
                             }
                         </p>
+                         {(searchTerm || cityFilter || statusFilter) && (
+                            <Button variant="link" onClick={() => router.push(pathname)}>Clear Filters</Button>
+                        )}
                     </div>
                   </TableCell>
                 </TableRow>
