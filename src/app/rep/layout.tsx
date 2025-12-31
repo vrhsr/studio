@@ -110,7 +110,7 @@ export default function RepLayout({ children }: { children: React.ReactNode }) {
         <OfflineBanner />
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-sm lg:px-6">
             <div className="flex items-center gap-4">
-                 <Link href="/rep/doctors" className="flex items-center gap-2">
+                 <Link href="/rep" className="flex items-center gap-2">
                     <Stethoscope className="h-6 w-6 text-primary" />
                     <span className="font-headline text-lg font-bold">
                         SPICASG Portal
