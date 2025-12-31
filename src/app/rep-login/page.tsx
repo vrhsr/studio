@@ -173,9 +173,9 @@ export default function RepLoginPage() {
           </form>
 
           <div className="my-4 flex items-center">
-            <Separator className="flex-grow" />
+            <Separator />
             <span className="mx-4 text-xs text-muted-foreground">OR</span>
-            <Separator className="flex-grow" />
+            <Separator />
           </div>
 
           <Button
