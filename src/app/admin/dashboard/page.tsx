@@ -171,11 +171,13 @@ export default function AdminDashboardPage() {
         title: 'Total Reps',
         value: allUsers?.filter((u) => u.role === 'rep').length || 0,
         icon: Users,
+        href: '/admin/users'
       },
       {
         title: 'Total Doctors',
         value: doctors?.length || 0,
         icon: HeartPulse,
+        href: '/admin/doctors'
       },
       {
         title: 'PDFs Generated Today',
@@ -184,23 +186,27 @@ export default function AdminDashboardPage() {
             (p) => p.updatedAt.toDate() >= startOfDay(now)
           ).length || 0,
         icon: FileText,
+        href: '/admin/presentations'
       },
       {
         title: 'Pending Requests',
         value: requests?.filter((r) => r.status === 'pending').length || 0,
         icon: Mail,
         variant: 'destructive',
+        href: '/admin/requests' // Assuming there is a requests page
       },
       {
         title: 'Active Cities',
         value: cities?.length || 0,
         icon: Building,
+        href: '/admin/cities'
       },
       {
         title: 'Errors in 24h',
         value: recentPresentations.filter((p) => !!p.error).length || 0,
         icon: AlertCircle,
         variant: 'destructive',
+        href: '/admin/presentations?status=error'
       },
     ];
   }, [allUsers, doctors, presentations, cities, requests]);
@@ -248,6 +254,27 @@ export default function AdminDashboardPage() {
     );
   }
 
+  const renderCard = (stat: (typeof stats)[0]) => {
+     const card = (
+          <Card key={stat.title} className="shadow-sm hover:shadow-md transition-shadow">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                {stat.title}
+              </CardTitle>
+              <stat.icon className="h-5 w-5 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stat.value}</div>
+            </CardContent>
+          </Card>
+     );
+     
+     if (stat.href) {
+         return <Link href={stat.href} className="block">{card}</Link>
+     }
+     return card;
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -283,19 +310,7 @@ export default function AdminDashboardPage() {
 
       {/* System Status Summary */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {stats.map((stat) => (
-          <Card key={stat.title} className="shadow-sm hover:shadow-md transition-shadow">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {stat.title}
-              </CardTitle>
-              <stat.icon className="h-5 w-5 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{stat.value}</div>
-            </CardContent>
-          </Card>
-        ))}
+        {stats.map(renderCard)}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

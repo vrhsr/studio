@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useMemo, useTransition } from 'react';
+import React, { useState, useMemo, useTransition, Suspense } from 'react';
 import {
   Card,
   CardContent,
@@ -30,6 +30,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { generateAndUpsertPresentation } from '../doctors/actions';
+import { useSearchParams } from 'next/navigation';
 
 
 type Presentation = { 
@@ -54,8 +55,10 @@ type EnrichedPresentation = WithId<Presentation> & {
   doctorSlides?: number[];
 };
 
-
-export default function PresentationsPage() {
+function PresentationsComponent() {
+  const searchParams = useSearchParams();
+  const statusFilter = searchParams.get('status');
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [isTransitioning, startTransition] = useTransition();
   const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -86,7 +89,7 @@ export default function PresentationsPage() {
   const enrichedPresentations = useMemo((): EnrichedPresentation[] => {
     if (!presentations) return [];
     
-    const enriched = presentations.map(p => {
+    let enriched = presentations.map(p => {
       const doctorInfo = doctorsMap.get(p.doctorId);
       return {
         ...p,
@@ -95,15 +98,19 @@ export default function PresentationsPage() {
       }
     });
 
+    if (statusFilter === 'error') {
+        enriched = enriched.filter(p => p.error);
+    }
+    
     if (searchTerm) {
-        return enriched.filter(p => 
+        enriched = enriched.filter(p => 
             (p.doctorName && p.doctorName.toLowerCase().includes(searchTerm.toLowerCase())) ||
             p.city.toLowerCase().includes(searchTerm.toLowerCase())
         );
     }
     return enriched.sort((a, b) => b.updatedAt.toDate().getTime() - a.updatedAt.toDate().getTime());
 
-  }, [presentations, doctorsMap, searchTerm]);
+  }, [presentations, doctorsMap, searchTerm, statusFilter]);
 
   const getStatusBadge = (presentation: EnrichedPresentation) => {
      if (generatingId === presentation.id) {
@@ -316,6 +323,8 @@ export default function PresentationsPage() {
                         <p className="mt-1 text-sm">
                             {searchTerm 
                                 ? `No presentations match your search for "${searchTerm}".`
+                                : statusFilter === 'error' 
+                                ? 'No presentations with errors found.'
                                 : "Assign slides to a doctor to create a presentation."
                             }
                         </p>
@@ -330,4 +339,13 @@ export default function PresentationsPage() {
       </Card>
     </div>
   );
+}
+
+
+export default function PresentationsPage() {
+    return (
+        <Suspense fallback={<div className="flex h-64 w-full items-center justify-center"><Loader className="h-8 w-8 animate-spin" /></div>}>
+            <PresentationsComponent />
+        </Suspense>
+    )
 }
