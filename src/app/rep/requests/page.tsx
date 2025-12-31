@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Loader, PlusCircle, FileQuestion, Send } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, where, Timestamp, addDoc } from 'firebase/firestore';
+import { collection, query, where, Timestamp, addDoc, doc } from 'firebase/firestore';
 import {
   Dialog,
   DialogContent,
@@ -59,7 +59,7 @@ function RequestChangeDialog({ doctors, repId, onSubmitted }: { doctors: Doctor[
     };
 
     try {
-        await addDoc(requestsCollection, newRequest).catch(err => {
+        addDoc(requestsCollection, newRequest).catch(err => {
             const contextualError = new FirestorePermissionError({
                 operation: 'create',
                 path: requestsCollection.path,
