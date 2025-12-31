@@ -146,7 +146,7 @@ export default function AdminLayout({
           </DropdownMenu>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset className="bg-gradient-to-br from-blue-100 via-purple-100 to-blue-200">
+      <SidebarInset className="bg-secondary/50">
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <h2 className="font-headline text-lg font-semibold">
