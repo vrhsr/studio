@@ -116,7 +116,7 @@ export default function RepDoctorsPage() {
         return <Badge variant="secondary">Pending Update</Badge>;
     }
     if (presentation.pdfUrl) {
-        return <Badge variant="default">Ready</Badge>;
+        return <Badge className="bg-green-100 text-green-800">Ready</Badge>;
     }
     return <Badge variant="outline">Not Generated</Badge>;
   }
