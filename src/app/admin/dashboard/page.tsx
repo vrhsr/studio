@@ -43,8 +43,9 @@ import useSWR from 'swr';
 type City = { id: string; name: string };
 type Doctor = { id: string; name: string; city: string };
 type User = WithId<{ 
+    uid: string;
     role: 'admin' | 'rep', 
-    name: string,
+    displayName: string,
     creationTime?: string; // This will come from the server action now
 }>;
 type Request = {
@@ -109,26 +110,33 @@ export default function AdminDashboardPage() {
     isLoadingCities ||
     isLoadingRequests;
     
-  const userMap = useMemo(() => new Map(allUsers?.map(u => [u.uid, u.displayName])), [allUsers]);
+  const userMap = useMemo(() => new Map(allUsers?.map(u => [u.uid, u])), [allUsers]);
   const doctorMap = useMemo(() => new Map(doctors?.map(d => [d.id, d.name])), [doctors]);
 
   const recentActivity = useMemo(() => {
     if (!presentations && !requests && !allUsers) return [];
 
-    const presentationActivities = (presentations || []).map(p => ({
-        type: 'presentation',
-        action: p.error ? 'Generation Failed' : 'Presentation Generated',
-        subject: `for ${doctorMap.get(p.doctorId) || 'Unknown Doctor'}`,
-        by: userMap.get(p.updatedBy) || 'Admin',
-        time: p.updatedAt.toDate(),
-        isError: !!p.error,
-    }));
+    const presentationActivities = (presentations || []).map(p => {
+        const actingUser = userMap.get(p.updatedBy);
+        const byText = actingUser 
+            ? `${actingUser.displayName} (${actingUser.role})`
+            : 'Admin';
+
+        return {
+            type: 'presentation',
+            action: p.error ? 'Generation Failed' : 'Presentation Generated',
+            subject: `for ${doctorMap.get(p.doctorId) || 'Unknown Doctor'}`,
+            by: byText,
+            time: p.updatedAt.toDate(),
+            isError: !!p.error,
+        }
+    });
 
     const requestActivities = (requests || []).map(r => ({
         type: 'request',
         action: `Requested Slide Change`,
         subject: `for ${doctorMap.get(r.doctorId) || 'Unknown Doctor'}`,
-        by: `Rep: ${userMap.get(r.repId) || 'Unknown'}`,
+        by: `Rep: ${userMap.get(r.repId)?.displayName || 'Unknown'}`,
         time: r.createdAt?.toDate() || new Date(),
         isError: false,
     }));
