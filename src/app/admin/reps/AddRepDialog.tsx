@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -57,6 +58,16 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
       setCity(defaultCity);
     }
   }, [role, defaultCity]);
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // If the user tries to delete the '+91', prevent it.
+    if (!value.startsWith('+91')) {
+      setPhone('+91');
+    } else {
+      setPhone(value);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,7 +165,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
               id="user-phone"
               placeholder="+91 12345 67890"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={handlePhoneChange}
               required
             />
           </div>
@@ -196,7 +207,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
             </DialogClose>
             <Button
               type="submit"
-              disabled={isSubmitting || !name || !email || !phone || (role === 'rep' && !city) || isLoadingCities}
+              disabled={isSubmitting || !name || !email || phone.length <= 3 || (role === 'rep' && !city) || isLoadingCities}
             >
               {isSubmitting && (
                 <Loader className="mr-2 h-4 w-4 animate-spin" />
