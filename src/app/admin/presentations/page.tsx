@@ -19,7 +19,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye, ChevronsUpDown, X } from 'lucide-react';
+import { Download, Search, Loader, FileQuestion, RefreshCcw, MoreHorizontal, Eye, ChevronsUpDown, X, ShieldQuestion } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useCollection, WithId } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -69,22 +69,24 @@ function PresentationsComponent() {
   const [generatingId, setGeneratingId] = useState<string | null>(null);
 
   const firestore = useFirestore();
-  const { user: adminUser } = useUser();
+  const { user: adminUser, role: adminRole, isUserLoading } = useUser();
   const { toast } = useToast();
+  
+  const isAdmin = adminRole === 'admin';
 
   const presentationsQuery = useMemoFirebase(() => 
-    firestore ? collection(firestore, 'presentations') : null, 
-    [firestore]
+    (firestore && isAdmin) ? collection(firestore, 'presentations') : null, 
+    [firestore, isAdmin]
   );
   const doctorsQuery = useMemoFirebase(() => 
-    firestore ? collection(firestore, 'doctors') : null, 
-    [firestore]
+    (firestore && isAdmin) ? collection(firestore, 'doctors') : null, 
+    [firestore, isAdmin]
   );
 
   const { data: presentations, isLoading: isLoadingPresentations, error: presentationsError, forceRefetch } = useCollection<Presentation>(presentationsQuery);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection<Doctor>(doctorsQuery);
 
-  const isLoading = isLoadingPresentations || isLoadingDoctors;
+  const isLoading = isUserLoading || isLoadingPresentations || isLoadingDoctors;
   const isAnyFilterActive = !!searchTerm || !!cityFilter || !!statusFilter;
 
   const doctorsMap = useMemo(() => {
@@ -241,6 +243,27 @@ function PresentationsComponent() {
       console.error("Error marking for regeneration:", err);
       toast({ title: 'Error', description: 'Could not mark for regeneration.', variant: 'destructive' });
     }
+  }
+  
+  if (isUserLoading) {
+      return (
+          <div className="flex h-64 w-full items-center justify-center">
+              <Loader className="h-8 w-8 animate-spin text-primary" />
+          </div>
+      )
+  }
+
+  if (!isAdmin) {
+    return (
+        <Card className="shadow-sm">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-headline"><ShieldQuestion /> Permission Denied</CardTitle>
+                <CardDescription>
+                  You do not have the necessary permissions to view this page. This is because your account does not have the 'admin' role. Please contact the system administrator.
+                </CardDescription>
+            </CardHeader>
+        </Card>
+    )
   }
 
 
@@ -470,6 +493,4 @@ export default function PresentationsPage() {
         </Suspense>
     )
 }
-
-
-    
+ 
