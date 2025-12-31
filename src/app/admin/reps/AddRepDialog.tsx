@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Loader, Copy, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { createUser } from '../users/actions';
+import { useUser } from '@/firebase';
 
 type City = {
   id: string;
@@ -77,12 +78,12 @@ function PasswordDisplay({ password }: { password?: string }) {
 export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded, triggerButton }: AddRepDialogProps) {
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
-  const [phone, setPhone] = React.useState('+91');
+  const [phone, setPhone] = React.useState('');
   const [role, setRole] = React.useState<'admin' | 'rep'>('rep');
   const [city, setCity] = React.useState<string | undefined>(defaultCity);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-
+  const { user: adminUser } = useUser();
   const { toast } = useToast();
   
   // When role changes, if it becomes admin, clear the city.
@@ -96,16 +97,29 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    // If the user tries to delete the '+91', prevent it.
-    if (!value.startsWith('+91')) {
-      setPhone('+91');
-    } else {
-      setPhone(value);
+    // Basic validation to allow numbers and '+'
+    if (/^[+0-9\s]*$/.test(value)) {
+        setPhone(value);
     }
   };
 
+  React.useEffect(() => {
+    // Prefill with +91 when the dialog opens and phone is empty
+    if (isDialogOpen && !phone) {
+        setPhone('+91 ');
+    }
+  }, [isDialogOpen, phone]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!adminUser) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'You must be logged in as an admin to create users.',
+      });
+      return;
+    }
     if (role === 'rep' && !city) {
         toast({
             variant: 'destructive',
@@ -122,6 +136,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
         phone,
         city: role === 'rep' ? city! : 'N/A', // City is not applicable for admins
         role,
+        adminUid: adminUser.uid,
       });
       
       const roleName = role === 'admin' ? 'Admin' : 'Representative';
@@ -143,7 +158,7 @@ export function AddRepDialog({ cities, isLoadingCities, defaultCity, onRepAdded,
       // Reset form
       setName('');
       setEmail('');
-      setPhone('+91');
+      setPhone('');
       setRole('rep');
       setCity(defaultCity || undefined);
 

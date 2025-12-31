@@ -47,6 +47,7 @@ type User = WithId<{
     role: 'admin' | 'rep', 
     displayName: string,
     creationTime?: string; // This will come from the server action now
+    createdBy?: string;
 }>;
 type Request = {
   id: string;
@@ -71,10 +72,6 @@ export default function AdminDashboardPage() {
   // Using SWR to fetch users from the server action
   const { data: allUsers, error: usersError, isLoading: isLoadingUsersSWR, mutate: mutateUsers } = useSWR('allUsers', listAllUsers);
 
-  const usersCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'users') : null),
-    [firestore]
-  );
   const doctorsCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'doctors') : null),
     [firestore]
@@ -140,14 +137,19 @@ export default function AdminDashboardPage() {
         isError: false,
     }));
     
-    const userActivities = (allUsers || []).map(u => ({
-        type: 'user',
-        action: `Created New User`,
-        subject: `${u.displayName} (${u.role})`,
-        by: 'System', // User creation is done by an admin, but this simplifies things
-        time: new Date(u.creationTime),
-        isError: false,
-    }));
+    const userActivities = (allUsers || []).map(u => {
+        const creator = u.createdBy ? userMap.get(u.createdBy) : null;
+        const byText = creator ? `${creator.displayName} (${creator.role})` : 'System';
+
+        return {
+            type: 'user',
+            action: `Created New User`,
+            subject: `${u.displayName} (${u.role})`,
+            by: byText,
+            time: new Date(u.creationTime),
+            isError: false,
+        };
+    });
 
     return [...presentationActivities, ...requestActivities, ...userActivities]
         .sort((a,b) => b.time.getTime() - a.time.getTime())

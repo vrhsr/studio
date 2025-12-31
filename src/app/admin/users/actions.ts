@@ -21,6 +21,7 @@ const CreateUserInputSchema = z.object({
   phone: z.string().min(1, 'Phone number is required'),
   role: z.enum(['admin', 'rep']),
   city: z.string(),
+  adminUid: z.string().min(1, 'Admin UID is required'),
 });
 
 export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) => {
@@ -28,7 +29,7 @@ export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) =
   if (!validation.success) {
     throw new Error(`Invalid input: ${validation.error.flatten().fieldErrors}`);
   }
-  const { name, email, phone, role, city } = validation.data;
+  const { name, email, phone, role, city, adminUid } = validation.data;
   
   const temporaryPassword = generateTemporaryPassword();
 
@@ -57,7 +58,8 @@ export const createUser = async (input: z.infer<typeof CreateUserInputSchema>) =
     phone,
     role,
     city: role === 'rep' ? city : null,
-    active: true
+    active: true,
+    createdBy: adminUid, // Save the UID of the admin who created the user
   });
   
   console.log(`Successfully created new user: ${userRecord.uid}`);
@@ -168,6 +170,7 @@ export const listAllUsers = async (): Promise<any[]> => {
           role: userRecord.customClaims?.role || firestoreData?.role, 
           city: userRecord.customClaims?.city || firestoreData?.city,
           creationTime: userRecord.metadata.creationTime,
+          createdBy: firestoreData?.createdBy, // Include createdBy from Firestore
         });
     });
 
