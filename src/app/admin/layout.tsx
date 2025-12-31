@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -27,6 +28,7 @@ import {
   Loader,
   ShieldCheck,
   KeyRound,
+  Mail,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -49,6 +51,7 @@ const navItems = [
   { href: '/admin/cities', icon: Building, label: 'Cities' },
   { href: '/admin/slides', icon: GalleryThumbnails, label: 'Slides Library' },
   { href: '/admin/presentations', icon: Presentation, label: 'Presentations' },
+  { href: '/admin/requests', icon: Mail, label: 'Change Requests' },
 ];
 
 export default function AdminLayout({
