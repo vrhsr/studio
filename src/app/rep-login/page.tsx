@@ -105,7 +105,7 @@ export default function RepLoginPage() {
 
   return (
     <>
-    <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-background to-blue-50">
+    <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-blue-100 via-purple-100 to-blue-200">
       <Card className="relative w-full max-w-md shadow-2xl">
         <Button
           variant="ghost"
